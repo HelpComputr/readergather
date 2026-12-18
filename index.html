@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<title>Our readings</title>
+<title>Your reading room</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Playfair+Display:wght@900&family=Anton&family=Bebas+Neue&family=Josefin+Sans:wght@700&family=Cinzel:wght@900&display=swap" rel="stylesheet">
 <style>
@@ -79,7 +79,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
 <div class="wrap">
   <header>
     <div>
-      <div class="brand">OUR READINGS</div>
+      <div class="brand">YOUR READING ROOM</div>
       <h1 id="hi">Hello</h1>
     </div>
     <div class="sub" id="from"></div>
@@ -298,15 +298,15 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
 
   // ---------- share your own work ----------
   function setupShare() {
-    var me = state.me, to = me.group ? '*' : 'writer';
+    var me = state.me, to = 'writer';
     var seg = document.getElementById('share-to'); seg.textContent = '';
-    var opts = me.group ? [['*', 'For the group'], ['writer', 'Just for ' + me.writer]] : [];
+    var opts = me.group ? [['writer', 'Just for ' + me.writer], ['*', 'For the group']] : [];
     opts.forEach(function (o) {
       var b = el('button', { type: 'button', 'aria-pressed': String(to === o[0]), text: o[1] });
       b.addEventListener('click', function () { to = o[0]; seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); });
       seg.appendChild(b);
     });
-    if (!me.group) document.getElementById('share-hint').textContent = 'Something of your own for ' + me.writer + ' to read.';
+    document.getElementById('share-hint').textContent = 'Something of your own for ' + me.writer + ' to read.';
     var file = null, input = document.getElementById('share-file'), go = document.getElementById('share-go'), title = document.getElementById('share-title');
     input.addEventListener('change', function () {
       file = input.files[0] || null;
@@ -358,10 +358,10 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     box.textContent = '';
     box.appendChild(el('h2', { class: 'cap', text: 'How this works' }));
     var steps = el('ol');
-    ['Tap a cover to open what ' + me.writer + ' sent you, and read it.',
-     'When you’ve read it, tap Mark as read, so ' + me.writer + ' knows.',
-     'Tap Feedback under its cover to say what you think: type it, or attach a file.',
-     'At the bottom you can share something of your own.'].forEach(function (t) { steps.appendChild(el('li', { text: t })); });
+    [['Tap a cover to open what a writer sent you, and read it.'],
+     ['When you’ve read it, tap ', el('strong', { text: 'Mark as read' }), ' if you want to let the writer know.'],
+     ['Tap ', el('strong', { text: 'Feedback' }), ' under its cover to type your thoughts or attach a file.'],
+     ['At the bottom you can share something of your own.']].forEach(function (t) { steps.appendChild(el('li', {}, t)); });
     box.appendChild(steps);
     var ok = el('button', { type: 'button', class: 'btn gold', text: 'Got it' });
     ok.addEventListener('click', function () { try { localStorage.setItem(k, '1'); } catch (e) { /* fine */ } box.hidden = true; });
@@ -375,7 +375,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       state.me = me;
       document.getElementById('hi').textContent = 'Hi ' + me.name;
       document.getElementById('from').textContent = 'From ' + me.writer + '. Your own page: keep this link to yourself.';
-      document.title = 'Our readings · ' + me.writer;
+      document.title = 'Your reading room · ' + me.writer;
       document.getElementById('foot').textContent = 'Shared with Wordgather. The files stay with ' + me.writer + '.';
       welcome(me);
       setupShare();
