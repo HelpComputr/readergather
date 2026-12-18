@@ -47,7 +47,7 @@ main { display: flex; flex-direction: column; gap: 34px; }
 .pill { min-height: 34px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid #4a4740; border-radius: 17px; font-size: 14px; background: none; color: var(--gold-ink); cursor: pointer; }
 .small { font-size: 13px; color: var(--muted); text-align: center; line-height: 1.3; }
 .panel { width: 100%; display: flex; flex-direction: column; gap: 8px; background: var(--pane); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-.panel textarea, .form textarea, .form input[type=text] { width: 100%; background: var(--bg); color: var(--ink); caret-color: var(--ink); border: 1px solid #3c3c3c; border-radius: 6px; padding: 8px 10px; font-size: 16px; }
+.panel textarea, .form textarea, .form input[type=text], .form input[type=email] { width: 100%; background: var(--bg); color: var(--ink); caret-color: var(--ink); border: 1px solid #3c3c3c; border-radius: 6px; padding: 8px 10px; font-size: 16px; }
 .form { background: var(--pane); border: 1px solid var(--line); border-radius: 8px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .form label { display: flex; flex-direction: column; gap: 6px; }
 .form .lbl { font-size: 15px; color: var(--muted); }
@@ -91,6 +91,15 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       <label class="drop" id="share-drop"><span id="share-file-label">Tap to choose a file</span><span class="small">Word, PDF, or a photo of pages</span><input type="file" class="sr" id="share-file"></label>
       <label><span class="lbl">A note (optional)</span><textarea id="share-note" rows="3" maxlength="4000"></textarea></label>
       <button class="go" type="submit" id="share-go" disabled>Share</button>
+    </form>
+  </section>
+  <section class="shelf" id="me-box" hidden>
+    <h2 class="cap">Your details</h2>
+    <form class="form" id="me-form" novalidate>
+      <p class="sub" style="margin:0" id="me-hint">How your name shows, and where the writer can email you.</p>
+      <label><span class="lbl">Your name</span><input type="text" id="me-name" maxlength="80" autocomplete="name" required></label>
+      <label><span class="lbl">Your email (optional)</span><input type="email" id="me-email" maxlength="200" autocomplete="email" inputmode="email"></label>
+      <button class="go" type="submit" id="me-go" disabled>Save</button>
     </form>
   </section>
   <footer id="foot">Shared with Wordgather.</footer>
@@ -305,6 +314,26 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     document.getElementById('share-box').hidden = false;
   }
 
+  // ---------- your details: name and email, the same card the writer keeps ----------
+  function setupMe() {
+    var name = document.getElementById('me-name'), mail = document.getElementById('me-email'), go = document.getElementById('me-go');
+    var fill = function () { name.value = state.me.name; mail.value = state.me.email || ''; go.disabled = true; };
+    var changed = function () { go.disabled = !name.value.trim() || (name.value.trim() === state.me.name && mail.value.trim() === (state.me.email || '')); };
+    name.addEventListener('input', changed); mail.addEventListener('input', changed);
+    document.getElementById('me-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      go.disabled = true; go.textContent = 'Saving…';
+      api('details', { name: name.value.trim(), email: mail.value.trim() })
+        .then(function (r) {
+          state.me.name = r.name; state.me.email = r.email;
+          document.getElementById('hi').textContent = 'Hi ' + r.name;
+          go.textContent = 'Save'; fill(); toast('Saved. ' + state.me.writer + ' will see it.');
+        })
+        .catch(function (err) { go.textContent = 'Save'; changed(); toast(err.message, true); });
+    });
+    if (state.me.api >= 2) { fill(); document.getElementById('me-box').hidden = false; }   // older scripts can't take changes
+  }
+
   function start() {
     if (!BOOT || !BOOT.key) { document.getElementById('shelves').textContent = 'This link is incomplete. Ask the writer for your link again.'; return; }
     api('me').then(function (me) {
@@ -314,6 +343,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       document.title = 'Our readings · ' + me.writer;
       document.getElementById('foot').textContent = 'Shared with Wordgather. The files stay with ' + me.writer + '.';
       setupShare();
+      setupMe();
       return load();
     }).catch(function (e) { document.getElementById('shelves').textContent = e.message; });
   }
