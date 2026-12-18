@@ -69,6 +69,9 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
   .row { justify-content: center; gap: 24px 18px; }
   .form { padding: 16px; }
 }
+.welcome { margin: 0 0 18px; padding: 14px 18px; border-radius: 14px; background: rgba(214, 178, 94, .12); }
+.welcome ol { margin: 6px 0 12px; padding-left: 1.3em; line-height: 1.5; }
+.fb-text { min-height: 8em; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -81,6 +84,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     </div>
     <div class="sub" id="from"></div>
   </header>
+  <section class="welcome" id="welcome" hidden></section>
   <main id="shelves" aria-live="polite"><p class="loading">Opening your shelf…</p></main>
   <section class="shelf" id="share-box" hidden>
     <h2 class="cap">Share your own work</h2>
@@ -222,7 +226,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       acts.appendChild(el('button', { type: 'button', class: 'btn' + (p.read ? ' is-read' : ''), 'aria-pressed': String(!!p.read), onclick: function () { toggleRead(p); } },
         [svgCheck(), p.read ? 'Read' : 'Mark as read']));
       acts.appendChild(el('button', { type: 'button', class: 'btn ' + (p.myFeedback ? 'quiet' : 'gold'), 'aria-expanded': String(state.open === p.id), onclick: function () { state.open = state.open === p.id ? null : p.id; draw(); } },
-        [svgUp(), p.myFeedback ? 'Replace feedback' : 'Upload feedback']));
+        [svgUp(), p.myFeedback ? 'Send more feedback' : 'Feedback']));
       if (p.myFeedback) acts.appendChild(el('span', { class: 'small', text: 'Sent ' + day(p.myFeedback.date) }));
       if (state.open === p.id) acts.appendChild(feedbackPanel(p));
       kids.push(acts);
@@ -244,19 +248,32 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
   function feedbackPanel(p) {
     var file = null;
     var input = el('input', { type: 'file', class: 'sr', id: 'fb-' + p.id });
-    var lab = el('span', { text: 'Choose your file' });
-    var note = el('textarea', { rows: '2', maxlength: '4000', placeholder: 'A note (optional)', 'aria-label': 'A note with your feedback' });
+    var lab = el('span', { text: 'Or attach a file (Word, PDF, a photo of pages)' });
+    var note = el('textarea', { rows: '6', maxlength: '20000', class: 'fb-text', placeholder: 'Type your thoughts here: what worked, what didn’t, where you got lost…', 'aria-label': 'Your feedback' });
     var send = el('button', { type: 'button', class: 'btn gold', disabled: true }, ['Send feedback']);
-    input.addEventListener('change', function () { file = input.files[0] || null; lab.textContent = file ? file.name : 'Choose your file'; send.disabled = !file; });
+    var ready = function () { send.disabled = !file && !note.value.trim(); };
+    input.addEventListener('change', function () { file = input.files[0] || null; lab.textContent = file ? file.name : 'Or attach a file (Word, PDF, a photo of pages)'; ready(); });
+    note.addEventListener('input', ready);
     send.addEventListener('click', function () {
-      if (!file) return;
-      if (file.size > MAX) return toast('That file is too big (40 MB at most).', true);
+      var text = note.value.trim();
+      if (!file && !text) return;
+      if (file && file.size > MAX) return toast('That file is too big (40 MB at most).', true);
       send.disabled = true; send.textContent = 'Sending…';
-      readFile(file).then(function (b64) { return api('feedback', { piece: p.id, name: file.name, type: file.type, b64: b64, note: note.value }); })
-        .then(function () { state.open = null; toast('Sent. Thank you!'); return load(); })
+      // typed feedback (no file) travels as a small text file, so it lands with the writer like any other feedback
+      var typed = function () { return api('feedback', { piece: p.id, name: 'feedback.md', type: 'text/markdown', b64: textB64('# Feedback from ' + state.me.name + ' on ' + p.title + '\n\n' + text + '\n'), note: '' }); };
+      var long = text.length > 4000;   // a note with a file holds 4,000 characters; more goes along as its own text
+      var go = file
+        ? readFile(file).then(function (b64) { return api('feedback', { piece: p.id, name: file.name, type: file.type, b64: b64, note: long ? '' : text }); }).then(function () { return long ? typed() : null; })
+        : typed();
+      go.then(function () { state.open = null; toast('Sent. Thank you!'); return load(); })
         .catch(function (e) { send.disabled = false; send.textContent = 'Send feedback'; toast(e.message, true); });
     });
-    return el('div', { class: 'panel' }, [el('label', { class: 'drop', for: 'fb-' + p.id }, [lab, input]), note, send]);
+    return el('div', { class: 'panel' }, [note, el('label', { class: 'drop', for: 'fb-' + p.id }, [lab, input]), send]);
+  }
+  function textB64(t) {
+    var bytes = new TextEncoder().encode(t), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
   }
   function toggleRead(p) {
     api('read', { piece: p.id, read: !p.read }).then(function () { p.read = !p.read; draw(); }).catch(function (e) { toast(e.message, true); });
@@ -334,6 +351,24 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     if (state.me.api >= 2) { fill(); document.getElementById('me-box').hidden = false; }   // older scripts can't take changes
   }
 
+  // ---------- the first visit: what to do here ----------
+  function welcome(me) {
+    var k = 'wg-welcomed-' + String(BOOT.key).slice(0, 12), box = document.getElementById('welcome');
+    try { if (localStorage.getItem(k)) return; } catch (e) { /* private browsing: show it each time */ }
+    box.textContent = '';
+    box.appendChild(el('h2', { class: 'cap', text: 'How this works' }));
+    var steps = el('ol');
+    ['Tap a cover to open what ' + me.writer + ' sent you, and read it.',
+     'When you’ve read it, tap Mark as read, so ' + me.writer + ' knows.',
+     'Tap Feedback under its cover to say what you think: type it, or attach a file.',
+     'At the bottom you can share something of your own.'].forEach(function (t) { steps.appendChild(el('li', { text: t })); });
+    box.appendChild(steps);
+    var ok = el('button', { type: 'button', class: 'btn gold', text: 'Got it' });
+    ok.addEventListener('click', function () { try { localStorage.setItem(k, '1'); } catch (e) { /* fine */ } box.hidden = true; });
+    box.appendChild(ok);
+    box.hidden = false;
+  }
+
   function start() {
     if (!BOOT || !BOOT.key) { document.getElementById('shelves').textContent = 'This link is incomplete. Ask the writer for your link again.'; return; }
     api('me').then(function (me) {
@@ -342,6 +377,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       document.getElementById('from').textContent = 'From ' + me.writer + '. Your own page: keep this link to yourself.';
       document.title = 'Our readings · ' + me.writer;
       document.getElementById('foot').textContent = 'Shared with Wordgather. The files stay with ' + me.writer + '.';
+      welcome(me);
       setupShare();
       setupMe();
       return load();
