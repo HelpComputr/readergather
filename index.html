@@ -83,6 +83,27 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
 .welcome ol { margin: 6px 0 12px; padding-left: 1.3em; line-height: 1.5; }
 .fb-text { min-height: 8em; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.offline { background: #3a2f1c; border: 1px solid #6b5631; color: var(--ink); border-radius: 10px; padding: 12px 16px; font-size: 16px; }
+.locked { color: var(--muted); font-size: 15px; }
+.reader { position: fixed; inset: 0; z-index: 50; background: #f7f2e6; color: #1f1d1a; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.reader .bar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: #efe8d8; border-bottom: 1px solid #ddd3bd; font-size: 15px; }
+.reader .bar button { background: none; border: 1px solid #b9ab8c; border-radius: 16px; padding: 4px 14px; cursor: pointer; color: #1f1d1a; }
+.reader article { max-width: 34em; margin: 0 auto; padding: 28px 22px 80px; font-size: 20px; line-height: 1.6; }
+.reader h1 { font-size: 30px; line-height: 1.2; text-align: center; margin: 24px 0 6px; }
+.reader h2 { font-size: 22px; text-align: center; margin: 40px 0 16px; }
+.reader p { margin: 0; text-indent: 1.4em; }
+.reader p.flush, .reader p.byline, .reader p.label, .reader p.end, .reader h2 + p, .reader hr + p, .reader p.verse { text-indent: 0; }
+.reader p.byline, .reader p.label, .reader p.end { text-align: center; color: #5b554b; margin: 6px 0; }
+.reader p.verse { padding-left: 1.4em; text-indent: -1.4em; }
+.reader p.stanza { height: 1em; }
+.reader hr { border: 0; text-align: center; margin: 22px 0; } .reader hr::after { content: '*'; letter-spacing: 1em; color: #5b554b; }
+.private { font-size: 14px; color: var(--muted); margin: 0; }
+details.how { font-size: 15px; color: var(--muted); }
+details.how summary { cursor: pointer; color: var(--gold); }
+details.how p { margin: 8px 0 0; line-height: 1.5; }
+.waiting { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; font-size: 15px; }
+.reader .bar .where { font-size: 13px; color: #5b554b; }
+.remove.armed { color: var(--ink); text-decoration: none; border: 1px solid var(--gold); border-radius: 14px; }
 </style>
 </head>
 <body>
@@ -95,6 +116,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     <div class="sub" id="from"></div>
   </header>
   <section class="welcome" id="welcome" hidden></section>
+  <div class="offline" id="offline" role="status" hidden><span>Your reading room can’t be reached right now. You can keep going: what you do here waits on this device, and is sent when it’s back. Keep this page open, or come back later.</span><div class="waiting" id="waiting" hidden></div></div>
   <main id="shelves" aria-live="polite"><p class="loading">Opening your shelf…</p></main>
   <section class="shelf" id="share-box" hidden>
     <h2 class="cap">Share your own work</h2>
@@ -105,6 +127,8 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       <label class="drop" id="share-drop"><span id="share-file-label">Tap to choose a file</span><span class="small">Word, PDF, or a photo of pages</span><input type="file" class="sr" id="share-file"></label>
       <label><span class="lbl">A note (optional)</span><textarea id="share-note" rows="3" maxlength="4000"></textarea></label>
       <button class="go" type="submit" id="share-go" disabled>Share</button>
+      <p class="private" id="share-private"></p>
+      <details class="how" id="how"><summary>How your work is kept</summary><div id="how-body"></div></details>
     </form>
   </section>
   <section class="shelf" id="me-box" hidden>
@@ -130,7 +154,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     location.hash.slice(1).split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
     var ep = /^[A-Za-z0-9_-]{10,200}$/.test(q.s || '') ? 'https://script.google.com/macros/s/' + q.s + '/exec'
       : /^https?:\/\/[^\s#]+$/.test(q.e || '') ? q.e : '';
-    if (ep && q.k) BOOT = { key: q.k, endpoint: ep };
+    if (ep && q.k) BOOT = { key: q.k, endpoint: ep, room: /^[A-Za-z0-9_-]{43}$/.test(q.x || '') ? q.x : '' };
   }
   window.addEventListener('hashchange', function () { location.reload(); });
   var MAX = 40 * 1024 * 1024;
@@ -144,8 +168,155 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
         google.script.run.withSuccessHandler(function (t) { ok(JSON.parse(t)); }).withFailureHandler(bad).api(JSON.stringify(req));
       }).then(check);
     }
-    return fetch(BOOT.endpoint, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
-      .then(function (r) { return r.json(); }).then(check);
+    var at = BOOT.endpoint;
+    return fetch(at, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
+      .then(function (r) { if (r.status >= 500) throw offline(); return r.json(); }, function () { throw offline(); })
+      .then(function (r) {
+        // the writer moved their reading rooms: go there (the same key), and remember the new address in the link
+        if (r && r.code === 410 && r.movedTo) {
+          if (BOOT.endpoint !== at) return api(action, args);          // another request already followed it
+          if (!followed) { follow(r.movedTo); return api(action, args); }
+        }
+        return check(r);
+      });
+  }
+  var followed = false;
+  function follow(to) {
+    followed = true; BOOT.endpoint = to;
+    var h = '#e=' + encodeURIComponent(to) + '&k=' + encodeURIComponent(BOOT.key) + (BOOT.room ? '&x=' + BOOT.room : '');
+    try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { /* fine: this visit still works */ }
+  }
+  function offline() { var e = new Error('Your reading room can’t be reached right now.'); e.offline = true; return e; }
+
+  // ---------- offline: what readers do is kept on this device and sent when the reading room is back ----------
+  var QKEY = 'wg-queue-' + String((BOOT && BOOT.key) || '').slice(0, 12), retry = 0;
+  // kept in this browser's own storage (IndexedDB has room for files; a small fallback when it isn't there)
+  var dbP = null;
+  function db() {
+    if (!dbP) dbP = new Promise(function (ok, no) {
+      if (!window.indexedDB) return no(new Error('none'));
+      var r = indexedDB.open('wg-waiting', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('q'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+    return dbP;
+  }
+  function queued() {
+    return db().then(function (d) { return new Promise(function (ok) { var g = d.transaction('q').objectStore('q').get(QKEY); g.onsuccess = function () { ok(g.result || []); }; g.onerror = function () { ok([]); }; }); },
+      function () { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } });
+  }
+  function keep(q) {
+    var after = function (r) { showWaiting(q); return r; };
+    return db().then(function (d) { return new Promise(function (ok) { var t = d.transaction('q', 'readwrite'), st = t.objectStore('q'); if (q.length) st.put(q, QKEY); else st.delete(QKEY); t.oncomplete = function () { ok(true); }; t.onerror = t.onabort = function () { ok(false); }; }); },
+      function () { try { if (q.length) localStorage.setItem(QKEY, JSON.stringify(q)); else localStorage.removeItem(QKEY); return true; } catch (e) { return false; } }).then(after);
+  }
+  var WHAT = { read: 'a read mark', hide: 'a removal', feedback: 'feedback', share: 'something you shared', cover: 'a new cover', pref: 'a choice', 'delete': 'a deletion' };
+  // tap once: the button asks; tap again within a few seconds: it happens (no pop-up windows)
+  function twice(btn, ask, then) {
+    var first = btn.textContent, armed = null;
+    btn.addEventListener('click', function () {
+      if (armed) { clearTimeout(armed); armed = null; btn.textContent = first; btn.classList.remove('armed'); then(); return; }
+      btn.textContent = ask; btn.classList.add('armed');
+      armed = setTimeout(function () { armed = null; btn.textContent = first; btn.classList.remove('armed'); }, 6000);
+    });
+  }
+  function showWaiting(q) {
+    var w = document.getElementById('waiting'); w.textContent = ''; w.hidden = !q.length;
+    if (!q.length) return;
+    var kinds = []; q.forEach(function (x) { var k = WHAT[x.action] || 'a change'; if (kinds.indexOf(k) < 0) kinds.push(k); });
+    w.appendChild(el('span', { text: (q.length === 1 ? '1 thing' : q.length + ' things') + ' waiting to send on this device (' + kinds.join(', ') + ').' }));
+    var c = el('button', { type: 'button', class: 'btn quiet waiting-cancel' }, ['Cancel ' + (q.length === 1 ? 'it' : 'them')]);
+    twice(c, 'Tap again: it won’t be sent', function () { keep([]).then(function () { toast('Cancelled. Nothing waiting now.'); return load(); }); });
+    w.appendChild(c);
+  }
+  /** A change (read, remove, feedback, share…): sent now, or kept and sent when the reading room is back. */
+  function act(action, args) {
+    return api(action, args).catch(function (e) {
+      if (!e.offline) throw e;
+      return queued().then(function (q) {
+        q.push({ action: action, args: args });
+        return keep(q).then(function (ok) {
+          if (!ok) throw new Error('Your reading room can’t be reached, and this is too big to keep on this device until it’s back. Try again in a little while.');
+          offlineOn();
+          return { ok: true, queued: true };
+        });
+      });
+    });
+  }
+  function offlineOn() {
+    document.getElementById('offline').hidden = false;
+    queued().then(showWaiting);
+    if (!retry) retry = setInterval(function () { api('me').then(back, function () { /* still away */ }); }, 30000);
+  }
+  function back() {
+    document.getElementById('offline').hidden = true;
+    clearInterval(retry); retry = 0;
+    var q, sent = 0;
+    var next = function () {
+      if (!q.length) return Promise.resolve();
+      var x = q[0];
+      return api(x.action, x.args).then(function () { sent++; q.shift(); return keep(q).then(next); }, function (e) {
+        if (e.offline) { offlineOn(); throw e; }
+        q.shift(); toast('Something you did while away couldn’t be sent: ' + e.message, true); return keep(q).then(next);
+      });
+    };
+    return queued().then(function (x) { q = x; return next(); }).then(function () { if (sent) toast('Back. Everything you did is sent.'); return load(); }, function () { /* away again */ });
+  }
+  window.addEventListener('online', function () { if (retry) api('me').then(back, function () { /* not yet */ }); });
+
+  // ---------- locked rooms: the key after "#" opens titles, notes and files here; what readers send is locked too ----------
+  var MAGIC = [87, 71, 69, 49], roomKey = null;
+  function unb64url(t) { var s = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
+  function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(t) { var s = atob(t), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
+  function keyP() {
+    if (!BOOT || !BOOT.room || !window.crypto || !crypto.subtle) return Promise.resolve(null);
+    if (!roomKey) roomKey = crypto.subtle.importKey('raw', unb64url(BOOT.room), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return roomKey;
+  }
+  function isLocked(t) { return typeof t === 'string' && /^wge1:[A-Za-z0-9_-]{20,}$/.test(t); }
+  function lockedBytes(b) { return b.length > 16 && MAGIC.every(function (m, i) { return b[i] === m; }); }
+  /** null when it can't be opened here (an old link without the key). */
+  function unlockText(t) {
+    if (!isLocked(t)) return Promise.resolve(t);
+    return keyP().then(function (k) {
+      if (!k) return null;
+      var raw = unb64url(t.slice(5));
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, k, raw.slice(12)).then(function (b) { return new TextDecoder().decode(b); });
+    }).catch(function () { return null; });
+  }
+  function unlockBytes(b) {
+    if (!lockedBytes(b)) return Promise.resolve(b);
+    return keyP().then(function (k) {
+      if (!k) throw new Error('This is locked. Ask ' + ((state.me && state.me.writer) || 'the writer') + ' for your new link.');
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(4, 16) }, k, b.slice(16)).then(function (x) { return new Uint8Array(x); });
+    });
+  }
+  function lockBytes(b) {
+    return keyP().then(function (k) {
+      if (!k) return b;
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, b).then(function (ct) { var o = new Uint8Array(16 + ct.byteLength); o.set(MAGIC, 0); o.set(iv, 4); o.set(new Uint8Array(ct), 16); return o; });
+    });
+  }
+  function lockB64(t) { return BOOT.room ? lockBytes(unb64(t)).then(b64) : Promise.resolve(t); }
+  function lockText(t) {
+    if (!t || !BOOT.room) return Promise.resolve(t);
+    return lockBytes(new TextEncoder().encode(t)).then(function (b) { return 'wge1:' + b64(b.subarray(4)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); });
+  }
+  /** Titles and notes, opened here. One that can't be opened says so (and its files stay shut). */
+  function openPieces(ps) {
+    return Promise.all(ps.map(function (p) {
+      var fb = (p.feedback || []);
+      return Promise.all([unlockText(p.title), unlockText(p.note || ''), unlockText(p.ask || ''), p.myFeedback ? unlockText(p.myFeedback.note || '') : null].concat(fb.map(function (f) { return unlockText(f.note || ''); })))
+        .then(function (r) {
+          p.shut = r[0] === null; p.wasLocked = isLocked(p.title);
+          p.title = r[0] === null ? 'Locked' : r[0]; p.note = r[1] || ''; p.ask = r[2] || '';
+          if (p.myFeedback) p.myFeedback.note = r[3] || '';
+          fb.forEach(function (f, i) { f.note = r[4 + i] || ''; });
+          return p;
+        });
+    }));
   }
   function check(r) { if (!r || !r.ok) throw new Error((r && r.error) || 'Something went wrong.'); return r; }
 
@@ -191,13 +362,55 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     else if (from) { if (from.disabled) return Promise.resolve(); was = from.textContent; from.disabled = true; from.textContent = 'Opening…'; }
     var done = function () { if (busy) busy.remove(); else if (from) { from.disabled = false; from.textContent = was; } };
     return api('file', { piece: pieceId, file: file }).then(function (r) {
+      return unlockBytes(unb64(r.b64)).then(function (bytes) { return { r: r, bytes: bytes }; });
+    }).then(function (x) {
       done();
-      var bin = atob(r.b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: r.type || 'application/octet-stream' }));
+      var r = x.r, bytes = x.bytes;
+      // a locked piece's files have plain names at the home: name the download from its title here
+      var pc = state.pieces.filter(function (q) { return q.id === pieceId; })[0];
+      if (pc && pc.wasLocked && /^manuscript( \(book\))?\.[a-z0-9]+$/i.test(r.name)) r.name = pc.title.replace(/[\\/:*?"<>|]/g, ' ').trim() + (/\(book\)/.test(r.name) ? ' (book)' : '') + r.name.slice(r.name.lastIndexOf('.'));
+      var url = URL.createObjectURL(new Blob([bytes], { type: typeFor(r.name, r.type) }));
       var a = el('a', { href: url, download: r.name }); document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }).catch(function (e) { done(); toast(e.message, true); });
+  }
+
+  function typeFor(name, given) {
+    var ext = (String(name).match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
+    var T = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', md: 'text/markdown', txt: 'text/plain', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', html: 'text/html' };
+    return given && given !== 'application/octet-stream' ? given : T[ext] || 'application/octet-stream';
+  }
+
+  // ---------- Read here: the piece as a page, right here (no download). Only plain text tags are kept. ----------
+  var READING = /\(read\)\.html$/i;
+  var ALLOW = { H1: 1, H2: 1, P: 1, EM: 1, STRONG: 1, I: 1, B: 1, HR: 1, BR: 1 }, CLASSES = { flush: 1, verse: 1, stanza: 1, label: 1, byline: 1, end: 1 };
+  function clean(node, into) {
+    node.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) { into.appendChild(document.createTextNode(n.textContent)); return; }
+      if (n.nodeType !== 1) return;
+      if (!ALLOW[n.tagName]) { clean(n, into); return; }   // unknown tags: their text only
+      var e = document.createElement(n.tagName.toLowerCase());
+      var c = n.getAttribute('class'); if (c && CLASSES[c]) e.className = c;
+      clean(n, e); into.appendChild(e);
+    });
+  }
+  function readHere(p, file, from) {
+    if (from.disabled) return;
+    var was = from.textContent; from.disabled = true; from.textContent = 'Opening…';
+    api('file', { piece: p.id, file: file }).then(function (r) { return unlockBytes(unb64(r.b64)); }).then(function (bytes) {
+      from.disabled = false; from.textContent = was;
+      var doc = new DOMParser().parseFromString('<body>' + new TextDecoder().decode(bytes) + '</body>', 'text/html');
+      var art = el('article', {}); clean(doc.body, art);
+      var close = el('button', { type: 'button' }, ['Close']);
+      var box = el('div', { class: 'reader', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.title }, [el('div', { class: 'bar' }, [el('span', {}, [el('span', { text: p.title }), el('br', {}), el('span', { class: 'where', text: 'Opened on this device only. Nothing about your reading is sent.' })]), close]), art]);
+      var PLACE = 'wg-place-' + p.id + '-' + p.version;
+      var shut = function () { store(PLACE, String(box.scrollTop)); box.remove(); document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
+      var esc = function (e) { if (e.key === 'Escape') shut(); };
+      close.addEventListener('click', shut); document.addEventListener('keydown', esc);
+      document.body.appendChild(box); document.body.style.overflow = 'hidden';
+      box.scrollTop = Number(store(PLACE)) || 0;   // where you stopped last time
+      close.focus();
+    }).catch(function (e) { from.disabled = false; from.textContent = was; toast(e.message, true); });
   }
 
   // ---------- covers, in the shelf's style: muted colour, a fine pattern, a bold title ----------
@@ -231,12 +444,14 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private browsing: fine */ } return null; }
   function looksOf(files) { var L = { manuscript: [], book: [] }; files.forEach(function (f) { (/\(book\)( \(\d+\))?\.[a-z0-9]+$/i.test(f) ? L.book : L.manuscript).push(f); }); return L; }
   function lookOf(p) {
+    p = { files: p.files.filter(function (f) { return !READING.test(f); }) };
     var L = looksOf(p.files); if (!L.book.length || !L.manuscript.length) return null;
     var pref = store(LOOKKEY); if (pref === 'book' || pref === 'manuscript') return pref;
     return /\(book\)( \(\d+\))?\.[a-z0-9]+$/i.test(p.files[0]) ? 'book' : 'manuscript';
   }
   function filesFor(p) {
-    var l = lookOf(p), fs = (l ? looksOf(p.files)[l] : p.files).slice();
+    var files = p.files.filter(function (f) { return !READING.test(f); });
+    var l = lookOf({ files: files }), fs = (l ? looksOf(files)[l] : files).slice();
     return fs.sort(function (a, b) { return (/\.pdf$/i.test(b) ? 1 : 0) - (/\.pdf$/i.test(a) ? 1 : 0); });   // the PDF first: it opens anywhere
   }
   function label(f) {
@@ -249,6 +464,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     var kids = [coverEl(p, tagOf(p))];
     var meta = [p.kind, p.version > 1 ? 'Version ' + p.version : '', day(p.date)].filter(Boolean).join(' · ');
     kids.push(el('span', { class: 'meta', text: meta }));
+    if (p.shut) { kids.push(el('span', { class: 'locked', text: 'Locked. Ask ' + ((state.me && state.me.writer) || 'the writer') + ' for your new link.' })); return el('div', { class: 'book', 'data-piece': p.id }, kids); }
     if (p.ask) kids.push(el('span', { class: 'ask', text: '“' + p.ask + '”' }));
     if (p.note && p.shelf !== 'writer') kids.push(el('span', { class: 'ask', text: p.note }));
     if (p.shelf !== 'mine') {
@@ -274,12 +490,20 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       });
       kids.push(seg);
     }
+    var reading = p.files.filter(function (f) { return READING.test(f); })[0];
+    if (reading) { var rh = el('button', { type: 'button', class: 'btn gold read-here' }, ['Read here']); rh.addEventListener('click', function () { readHere(p, reading, rh); }); kids.push(rh); }
     var mine = filesFor(p);
     if (mine.length) kids.push(el('span', { class: 'dl', text: 'Download' }));
     var files = el('div', { class: 'files' });
     mine.forEach(function (f) { var b = el('button', { type: 'button', class: 'pill', 'aria-label': 'Download ' + label(f) }, [label(f)]); b.addEventListener('click', function () { download(p.id, f, b); }); files.appendChild(b); });
     kids.push(files);
-    if (state.me && state.me.api >= 3) {
+    if (p.shelf === 'mine' && state.me && state.me.api >= 4) {
+      var dl = el('button', { type: 'button', class: 'remove' }, ['Delete']);
+      twice(dl, 'Tap again to delete it (' + state.me.writer + ' may already have a copy)', function () {
+        act('delete', { piece: p.id }).then(function (r) { state.pieces = state.pieces.filter(function (q) { return q !== p; }); draw(); remember(); toast(r.queued ? 'It will be deleted when your reading room is back.' : 'Deleted.'); }).catch(function (e) { toast(e.message, true); });
+      });
+      kids.push(dl);
+    } else if (state.me && state.me.api >= 3) {
       var rm = el('button', { type: 'button', class: 'remove' }, [p.hidden ? 'Put back' : 'Remove']);
       rm.addEventListener('click', function () { setHidden(p, !p.hidden); });
       kids.push(rm);
@@ -289,7 +513,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       re.addEventListener('click', function () {
         var seed = Math.floor(Math.random() * 4294967296), was = p.cover;
         p.cover = { seed: seed }; draw();
-        api('cover', { piece: p.id, seed: seed }).then(remember).catch(function (e) { p.cover = was; draw(); toast(e.message, true); });
+        act('cover', { piece: p.id, seed: seed }).then(remember).catch(function (e) { p.cover = was; draw(); toast(e.message, true); });
       });
       kids.push(re);
     }
@@ -322,7 +546,8 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       if (files.some(function (f) { return f.size > MAX && !isImage(f); })) return toast('A file is too big (40 MB at most).', true);
       send.disabled = true;
       // typed feedback (no file) travels as a small text file, so it lands with the writer like any other feedback
-      var typed = function () { return api('feedback', { piece: p.id, name: 'feedback.md', type: 'text/markdown', b64: textB64('# Feedback from ' + state.me.name + ' on ' + p.title + '\n\n' + text + '\n'), note: '' }); };
+      var queuedAny = false;
+      var typed = function () { return lockB64(textB64('# Feedback from ' + state.me.name + ' on ' + p.title + '\n\n' + text + '\n')).then(function (b) { return act('feedback', { piece: p.id, name: 'feedback.md', type: 'text/markdown', b64: b, note: '' }); }).then(function (r) { if (r.queued) queuedAny = true; }); };
       var long = text.length > 4000;   // a note with a file holds 4,000 characters; more goes along as its own text
       var many = files.length > 1, chain = Promise.resolve();
       files.forEach(function (f, i) {
@@ -331,16 +556,25 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
           return prepare(f).then(function (x) {
             // several: "feedback page 1.jpg", "page 2"…, in the order chosen; one file keeps its own name
             var name = many ? 'feedback page ' + (i + 1) + '.' + x.ext : isImage(f) ? 'feedback photo.' + x.ext : f.name;
-            return api('feedback', { piece: p.id, name: name, type: x.type, b64: x.b64, note: i === 0 && !long ? text : '' });
+            return Promise.all([lockB64(x.b64), lockText(i === 0 && !long ? text : '')]).then(function (l) { return act('feedback', { piece: p.id, name: name, type: x.type, b64: l[0], note: l[1] }); }).then(function (r) { if (r.queued) queuedAny = true; });
           });
         });
       });
       if (!files.length) { send.textContent = 'Sending…'; chain = typed(); }
       else if (long) chain = chain.then(typed);
-      chain.then(function () { state.open = null; toast('Sent. Thank you!'); return load(); })
+      chain.then(function () { state.open = null; toast(queuedAny ? 'Kept. It goes to ' + state.me.writer + ' when your reading room is back.' : 'Sent. Thank you!'); return queuedAny ? draw() : load(); })
         .catch(function (e) { send.disabled = false; send.textContent = 'Send feedback'; toast(e.message, true); });
     });
-    return el('div', { class: 'panel' }, [note, drop, send]);
+    var priv = el('p', { class: 'private', text: (BOOT.room ? 'Only ' + state.me.writer + ' sees your feedback. It is not accessible to others or AI.' : 'Only ' + state.me.writer + ' sees your feedback. It isn’t public, and Wordgather never gives it to AI.') });
+    var kids = [note, drop, send, priv];
+    if (p.myFeedback) {
+      var del = el('button', { type: 'button', class: 'remove' }, ['Delete my feedback on this']);
+      twice(del, 'Tap again to delete all your feedback on this (' + state.me.writer + ' may already have a copy)', function () {
+        act('delete', { piece: p.id, feedback: true }).then(function (r) { p.myFeedback = null; state.open = null; draw(); remember(); toast(r.queued ? 'It will be deleted when your reading room is back.' : 'Deleted.'); }).catch(function (e) { toast(e.message, true); });
+      });
+      kids.push(del);
+    }
+    return el('div', { class: 'panel' }, kids);
   }
   function isImage(f) { return /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name || ''); }
   // a phone photo can be 5 MB or more: sent at a size that's still easy to read (2,000 pixels across), so it goes quickly
@@ -364,7 +598,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     return btoa(bin);
   }
   function toggleRead(p) {
-    api('read', { piece: p.id, read: !p.read }).then(function () { p.read = !p.read; draw(); }).catch(function (e) { toast(e.message, true); });
+    act('read', { piece: p.id, read: !p.read }).then(function () { p.read = !p.read; draw(); remember(); }).catch(function (e) { toast(e.message, true); });
   }
 
   // ---------- the page ----------
@@ -376,7 +610,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
   // Remove: off my shelf (and the group's, if it's mine); nothing is deleted, and Undo or "Show removed" brings it back
   function setHidden(p, on) {
     p.hidden = on; draw();
-    api('hide', { piece: p.id, hidden: on }).then(function () {
+    act('hide', { piece: p.id, hidden: on }).then(function () {
       remember();
       if (on) toast('Removed from your reading room.', false, function () { setHidden(p, false); });
     }).catch(function (e) { p.hidden = !on; draw(); toast(e.message, true); });
@@ -409,20 +643,44 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
   var SHELFKEY = 'wg-shelf-' + String((BOOT && BOOT.key) || '').slice(0, 12);
   function remember() { if (state.me) store(SHELFKEY, JSON.stringify({ me: state.me, pieces: state.pieces })); }
   function load() {
-    return api('list').then(function (r) { state.pieces = r.pieces; draw(); remember(); });
+    return api('list').then(function (r) { return openPieces(r.pieces); }).then(function (ps) { state.pieces = ps; draw(); remember(); })
+      .catch(function (e) { if (e.offline) { offlineOn(); return; } throw e; });
   }
 
   // ---------- share your own work ----------
+  // what is true of this room, in plain words (locked or not, and where it is kept)
+  function homeName() {
+    var e = BOOT.endpoint;
+    return /script\.google(usercontent)?\.com/.test(e) ? state.me.writer + '’s Google Drive' : /\.workers\.dev\//.test(e) ? 'Cloudflare, a web host ' + state.me.writer + ' uses' : state.me.writer + '’s own computer';
+  }
+  function privateLine(to) {
+    var who = to === '*' ? 'Only ' + state.me.writer + ' and your reading group see this.' : 'Only ' + state.me.writer + ' sees what you share here.';
+    return who + (BOOT.room ? ' It is not accessible to others or AI.' : ' It isn’t public, and Wordgather never gives it to AI.');
+  }
+  function howText() {
+    var w = state.me.writer, P = function (t) { return el('p', { text: t }); };
+    return [
+      P('Who sees it: only ' + w + ', and your reading group if you choose “For the group”. This page isn’t public, and search engines are asked not to list it.'),
+      BOOT.room
+        ? P('Locked: what you share and send is locked on your device before it leaves, with a key that is only in your link. It is kept in ' + homeName() + ', locked, so it can’t be read there, not by people, companies or AI. Only your link and ' + w + '’s Wordgather can open it.')
+        : P('It is kept in ' + homeName() + '. Wordgather never sends it to any AI service.'),
+      P('Yours to take back: you can delete anything you shared, and your feedback, at any time. ' + w + ' may already have a copy.'),
+      P('Nothing is tracked. A few things stay only in this browser: your place in a piece, your choices on this page, and anything waiting to be sent.'),
+      P('Wordgather was made with the help of an AI (Claude, by Anthropic). The AI only helped write the program. It never sees, reads or has access to your work, this reading room, or the program as it runs.')
+    ];
+  }
   function setupShare() {
     var me = state.me, to = 'writer';
     var seg = document.getElementById('share-to'); seg.textContent = '';
     var opts = me.group ? [['writer', 'Just for ' + me.writer], ['*', 'For the group']] : [];
     opts.forEach(function (o) {
       var b = el('button', { type: 'button', 'aria-pressed': String(to === o[0]), text: o[1] });
-      b.addEventListener('click', function () { to = o[0]; seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); });
+      b.addEventListener('click', function () { to = o[0]; seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); document.getElementById('share-private').textContent = privateLine(to); });
       seg.appendChild(b);
     });
     document.getElementById('share-hint').textContent = 'Something of your own for ' + me.writer + ' to read.';
+    document.getElementById('share-private').textContent = privateLine(to);
+    var hb = document.getElementById('how-body'); hb.textContent = ''; howText().forEach(function (x) { hb.appendChild(x); });
     var file = null, input = document.getElementById('share-file'), go = document.getElementById('share-go'), title = document.getElementById('share-title');
     input.addEventListener('change', function () {
       file = input.files[0] || null;
@@ -436,11 +694,12 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       if (!file) return;
       if (file.size > MAX) return toast('That file is too big (40 MB at most).', true);
       go.disabled = true; go.textContent = 'Sharing…';
-      readFile(file).then(function (b64) { return api('share', { name: file.name, type: file.type, b64: b64, title: title.value, note: document.getElementById('share-note').value, to: to }); })
-        .then(function () {
-          toast('Shared.'); file = null; input.value = ''; title.value = ''; document.getElementById('share-note').value = '';
+      readFile(file).then(function (b) { return Promise.all([lockB64(b), lockText(title.value), lockText(document.getElementById('share-note').value)]); })
+        .then(function (l) { return act('share', { name: file.name, type: file.type, b64: l[0], title: l[1], note: l[2], to: to }); })
+        .then(function (r) {
+          toast(r.queued ? 'Kept. It’s shared when your reading room is back.' : 'Shared.'); file = null; input.value = ''; title.value = ''; document.getElementById('share-note').value = '';
           document.getElementById('share-file-label').textContent = 'Tap to choose a file'; document.getElementById('share-drop').classList.remove('has');
-          go.textContent = 'Share'; return load();
+          go.textContent = 'Share'; return r.queued ? null : load();
         })
         .catch(function (err) { go.disabled = false; go.textContent = 'Share'; toast(err.message, true); });
     });
@@ -497,15 +756,18 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     try { kept = JSON.parse(store(SHELFKEY) || 'null'); } catch (e) { kept = null; }
     if (kept && kept.me && kept.pieces) { state.me = kept.me; state.pieces = kept.pieces; heading(kept.me); draw(); }
     // both questions at once: who I am, and what's on my shelf
-    Promise.all([api('me'), api('list')]).then(function (r) {
+    Promise.all([api('me'), api('list').then(function (l) { return openPieces(l.pieces); })]).then(function (r) {
       var me = r[0];
-      state.me = me; state.pieces = r[1].pieces;
+      state.me = me; state.pieces = r[1];
       heading(me);
       welcome(me);
       setupShare();
       setupMe();
       draw(); remember();
+      queued().then(function (q) { if (q.length) back(); });   // things kept from last time, when it couldn't be reached
     }).catch(function (e) {
+      // can't be reached: the shelf from last time stays, and it tries again by itself
+      if (e.offline) { offlineOn(); if (!kept) document.getElementById('shelves').textContent = 'Your reading room can’t be reached right now. It will open by itself when it’s back.'; return; }
       try { localStorage.removeItem(SHELFKEY); } catch (x) { /* fine */ }
       state.pieces = []; document.getElementById('shelves').textContent = e.message;
     });
