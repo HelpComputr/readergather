@@ -140,7 +140,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
       <button class="go" type="submit" id="me-go" disabled>Save</button>
     </form>
   </section>
-  <footer id="foot">Made with Wordgather.</footer>
+  <footer id="foot">Made with Readergather.</footer>
 </div>
 <div class="note" id="toast" role="status" hidden></div>
 <script>
@@ -565,7 +565,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
       chain.then(function () { state.open = null; toast(queuedAny ? 'Kept. It goes to ' + state.me.writer + ' when your reading room is back.' : 'Sent. Thank you!'); return queuedAny ? draw() : load(); })
         .catch(function (e) { send.disabled = false; send.textContent = 'Send feedback'; toast(e.message, true); });
     });
-    var priv = el('p', { class: 'private', text: (BOOT.room ? 'Only ' + state.me.writer + ' sees your feedback. It is not accessible to others or AI.' : 'Only ' + state.me.writer + ' sees your feedback. It isn’t public, and Wordgather never gives it to AI.') });
+    var priv = el('p', { class: 'private', text: (BOOT.room ? 'Only ' + state.me.writer + ' sees your feedback. It is not accessible to others or AI.' : 'Only ' + state.me.writer + ' sees your feedback. It isn’t public, and Readergather never gives it to AI.') });
     var kids = [note, drop, send, priv];
     if (p.myFeedback) {
       var del = el('button', { type: 'button', class: 'remove' }, ['Delete my feedback on this']);
@@ -655,18 +655,18 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   }
   function privateLine(to) {
     var who = to === '*' ? 'Only ' + state.me.writer + ' and your reading group see this.' : 'Only ' + state.me.writer + ' sees what you share here.';
-    return who + (BOOT.room ? ' It is not accessible to others or AI.' : ' It isn’t public, and Wordgather never gives it to AI.');
+    return who + (BOOT.room ? ' It is not accessible to others or AI.' : ' It isn’t public, and Readergather never gives it to AI.');
   }
   function howText() {
     var w = state.me.writer, P = function (t) { return el('p', { text: t }); };
     return [
       P('Who sees it: only ' + w + ', and your reading group if you choose “For the group”. This page isn’t public, and search engines are asked not to list it.'),
       BOOT.room
-        ? P('Locked: what you share and send is locked on your device before it leaves, with a key that is only in your link. It is kept in ' + homeName() + ', locked, so it can’t be read there, not by people, companies or AI. Only your link and ' + w + '’s Wordgather can open it.')
-        : P('It is kept in ' + homeName() + '. Wordgather never sends it to any AI service.'),
+        ? P('Locked: what you share and send is locked on your device before it leaves, with a key that is only in your link. It is kept in ' + homeName() + ', locked, so it can’t be read there, not by people, companies or AI. Only your link and ' + w + '’s copy of the key can open it.')
+        : P('It is kept in ' + homeName() + '. Readergather never sends it to any AI service.'),
       P('Yours to take back: you can delete anything you shared, and your feedback, at any time. ' + w + ' may already have a copy.'),
       P('Nothing is tracked. A few things stay only in this browser: your place in a piece, your choices on this page, and anything waiting to be sent.'),
-      P('Wordgather was made with the help of an AI (Claude, by Anthropic). The AI only helped write the program. It never sees, reads or has access to your work, this reading room, or the program as it runs.')
+      P('Readergather was made with the help of an AI (Claude, by Anthropic). The AI only helped write the program. It never sees, reads or has access to your work, this reading room, or the program as it runs.')
     ];
   }
   function setupShare() {
