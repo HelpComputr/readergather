@@ -104,6 +104,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
 .waiting { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; font-size: 15px; }
 .reader .bar .where { font-size: 13px; color: #5b554b; }
 .remove.armed { color: var(--ink); text-decoration: none; border: 1px solid var(--gold); border-radius: 14px; }
+.pile-toggle { background: none; border: 1px solid var(--line, #444); color: var(--ink); border-radius: 18px; padding: 8px 18px; font-size: 16px; cursor: pointer; margin: 8px 0 4px; }
 </style>
 </head>
 <body>
@@ -288,7 +289,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   function unlockBytes(b) {
     if (!lockedBytes(b)) return Promise.resolve(b);
     return keyP().then(function (k) {
-      if (!k) throw new Error('This is locked. Ask ' + ((state.me && state.me.writer) || 'the writer') + ' for your new link.');
+      if (!k) throw new Error('This is locked. Ask the writer for your new link.');
       return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(4, 16) }, k, b.slice(16)).then(function (x) { return new Uint8Array(x); });
     });
   }
@@ -464,7 +465,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
     var kids = [coverEl(p, tagOf(p))];
     var meta = [p.kind, p.version > 1 ? 'Version ' + p.version : '', day(p.date)].filter(Boolean).join(' · ');
     kids.push(el('span', { class: 'meta', text: meta }));
-    if (p.shut) { kids.push(el('span', { class: 'locked', text: 'Locked. Ask ' + ((state.me && state.me.writer) || 'the writer') + ' for your new link.' })); return el('div', { class: 'book', 'data-piece': p.id }, kids); }
+    if (p.shut) { kids.push(el('span', { class: 'locked', text: 'Locked. Ask the writer for your new link.' })); return el('div', { class: 'book', 'data-piece': p.id }, kids); }
     if (p.ask) kids.push(el('span', { class: 'ask', text: '“' + p.ask + '”' }));
     if (p.note && p.shelf !== 'writer') kids.push(el('span', { class: 'ask', text: p.note }));
     if (p.shelf !== 'mine') {
@@ -499,10 +500,15 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
     kids.push(files);
     if (p.shelf === 'mine' && state.me && state.me.api >= 4) {
       var dl = el('button', { type: 'button', class: 'remove' }, ['Delete']);
-      twice(dl, 'Tap again to delete it (' + state.me.writer + ' may already have a copy)', function () {
+      twice(dl, 'Tap again to delete it (the writer may already have a copy)', function () {
         act('delete', { piece: p.id }).then(function (r) { state.pieces = state.pieces.filter(function (q) { return q !== p; }); draw(); remember(); toast(r.queued ? 'It will be deleted when your reading room is back.' : 'Deleted.'); }).catch(function (e) { toast(e.message, true); });
       });
       kids.push(dl);
+    } else if (state.me && state.me.api >= 4) {
+      var inPile = piled(p);
+      var pb = el('button', { type: 'button', class: 'remove pile-btn' }, [inPile ? 'Back to shelf' : 'Move to pile']);
+      pb.addEventListener('click', function () { setPile(p, !inPile); });
+      kids.push(pb);
     } else if (state.me && state.me.api >= 3) {
       var rm = el('button', { type: 'button', class: 'remove' }, [p.hidden ? 'Put back' : 'Remove']);
       rm.addEventListener('click', function () { setHidden(p, !p.hidden); });
@@ -562,14 +568,14 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
       });
       if (!files.length) { send.textContent = 'Sending…'; chain = typed(); }
       else if (long) chain = chain.then(typed);
-      chain.then(function () { state.open = null; toast(queuedAny ? 'Kept. It goes to ' + state.me.writer + ' when your reading room is back.' : 'Sent. Thank you!'); return queuedAny ? draw() : load(); })
+      chain.then(function () { state.open = null; toast(queuedAny ? 'Kept. It goes to the writer when your reading room is back.' : 'Sent. Thank you!'); return queuedAny ? draw() : load(); })
         .catch(function (e) { send.disabled = false; send.textContent = 'Send feedback'; toast(e.message, true); });
     });
-    var priv = el('p', { class: 'private', text: (BOOT.room ? 'Only ' + state.me.writer + ' sees your feedback. It is not accessible to others or AI.' : 'Only ' + state.me.writer + ' sees your feedback. It isn’t public, and Readergather never gives it to AI.') });
+    var priv = el('p', { class: 'private', text: (BOOT.room ? 'Only the writer sees your feedback. It isn’t shared or stored publicly or with AI.' : 'Only the writer sees your feedback. It isn’t public, and Readergather never gives it to AI.') });
     var kids = [note, drop, send, priv];
     if (p.myFeedback) {
       var del = el('button', { type: 'button', class: 'remove' }, ['Delete my feedback on this']);
-      twice(del, 'Tap again to delete all your feedback on this (' + state.me.writer + ' may already have a copy)', function () {
+      twice(del, 'Tap again to delete all your feedback on this (the writer may already have a copy)', function () {
         act('delete', { piece: p.id, feedback: true }).then(function (r) { p.myFeedback = null; state.open = null; draw(); remember(); toast(r.queued ? 'It will be deleted when your reading room is back.' : 'Deleted.'); }).catch(function (e) { toast(e.message, true); });
       });
       kids.push(del);
@@ -598,7 +604,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
     return btoa(bin);
   }
   function toggleRead(p) {
-    act('read', { piece: p.id, read: !p.read }).then(function () { p.read = !p.read; draw(); remember(); }).catch(function (e) { toast(e.message, true); });
+    act('read', { piece: p.id, read: !p.read }).then(function () { p.read = !p.read; p.readAt = p.read ? new Date().toISOString() : ''; draw(); remember(); }).catch(function (e) { toast(e.message, true); });
   }
 
   // ---------- the page ----------
@@ -606,6 +612,27 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
     var row = el('div', { class: 'row' });
     items.forEach(function (p) { row.appendChild(bookEl(p)); });
     return el('section', { class: 'shelf' }, [el('h2', { class: 'cap', text: name }), items.length ? row : el('p', { class: 'empty', text: empty }), el('div', { class: 'rail', 'aria-hidden': 'true' })]);
+  }
+  // The Pile: a piece goes there by itself once it's read (or has your feedback) and something newer has come;
+  // or by hand (Move to pile). A new version brings it back as new. "Back to shelf" keeps it out (for this version).
+  function piled(p) {
+    if (p.shelf === 'mine') return false;
+    var pr = (p.prefs || {}).pile;
+    if (pr === 'in:' + p.version) return true;
+    if (pr === 'out:' + p.version) return false;
+    if (p.hidden) return true;   // removed before the Pile
+    if (!(p.read || p.myFeedback)) return false;
+    var done = [p.readAt || '', (p.myFeedback && p.myFeedback.date) || ''].sort().pop();   // when they read it (or sent feedback)
+    if (!done) return false;
+    return state.pieces.some(function (q) { return q !== p && q.shelf !== 'mine' && q.date > done; });   // something came after
+  }
+  function setPile(p, on) {
+    p.prefs = p.prefs || {}; var was = p.prefs.pile;
+    p.prefs.pile = (on ? 'in:' : 'out:') + p.version; draw();
+    act('pref', { piece: p.id, name: 'pile', value: p.prefs.pile }).then(function () {
+      remember();
+      if (on) toast('On the pile.', false, function () { setPile(p, false); });
+    }).catch(function (e) { p.prefs.pile = was; draw(); toast(e.message, true); });
   }
   // Remove: off my shelf (and the group's, if it's mine); nothing is deleted, and Undo or "Show removed" brings it back
   function setHidden(p, on) {
@@ -617,16 +644,17 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   }
   function draw() {
     var me = state.me, all = state.pieces, box = document.getElementById('shelves');
-    var ps = all.filter(function (p) { return !p.hidden; }), gone = all.filter(function (p) { return p.hidden; });
+    var ps = all.filter(function (p) { return !piled(p); }), gone = all.filter(piled);
     box.textContent = '';
     box.appendChild(shelf('From ' + me.writer, ps.filter(function (p) { return p.shelf === 'writer'; }), 'Nothing yet. New pieces appear here first.'));
     box.appendChild(shelf('Your folder', ps.filter(function (p) { return p.shelf === 'mine'; }), 'What you share appears here.'));
     if (me.group) box.appendChild(shelf('The group', ps.filter(function (p) { return p.shelf === 'group'; }), 'Nothing from the group yet.'));
     if (gone.length) {
-      if (state.showHidden) box.appendChild(shelf('Removed', gone, ''));
-      var tg = el('button', { type: 'button', class: 'remove shown-hidden' }, [state.showHidden ? 'Hide removed' : 'Show removed (' + gone.length + ')']);
+      // the Pile: what's read and done, folded away (nothing deleted). Tap to open.
+      var tg = el('button', { type: 'button', class: 'pile-toggle', 'aria-expanded': String(!!state.showHidden) }, ['Pile (' + gone.length + ') ' + (state.showHidden ? '▾' : '▸')]);
       tg.addEventListener('click', function () { state.showHidden = !state.showHidden; draw(); });
       box.appendChild(tg);
+      if (state.showHidden) box.appendChild(shelf('Pile', gone, ''));
     }
     fitTitles();
   }
@@ -651,20 +679,20 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   // what is true of this room, in plain words (locked or not, and where it is kept)
   function homeName() {
     var e = BOOT.endpoint;
-    return /script\.google(usercontent)?\.com/.test(e) ? state.me.writer + '’s Google Drive' : /\.workers\.dev\//.test(e) ? 'Cloudflare, a web host ' + state.me.writer + ' uses' : state.me.writer + '’s own computer';
+    return /script\.google(usercontent)?\.com/.test(e) ? 'the writer’s Google Drive' : /\.workers\.dev\//.test(e) ? 'Cloudflare, a web host the writer uses' : 'the writer’s own computer';
   }
   function privateLine(to) {
-    var who = to === '*' ? 'Only ' + state.me.writer + ' and your reading group see this.' : 'Only ' + state.me.writer + ' sees what you share here.';
-    return who + (BOOT.room ? ' It is not accessible to others or AI.' : ' It isn’t public, and Readergather never gives it to AI.');
+    var who = to === '*' ? 'Only the writer and your reading group see this.' : 'Only the writer sees what you share here.';
+    return who + (BOOT.room ? ' It isn’t shared or stored publicly or with AI.' : ' It isn’t public, and Readergather never gives it to AI.');
   }
   function howText() {
-    var w = state.me.writer, P = function (t) { return el('p', { text: t }); };
+    var w = 'the writer', P = function (t) { return el('p', { text: t }); };
     return [
       P('Who sees it: only ' + w + ', and your reading group if you choose “For the group”. This page isn’t public, and search engines are asked not to list it.'),
       BOOT.room
         ? P('Locked: what you share and send is locked on your device before it leaves, with a key that is only in your link. It is kept in ' + homeName() + ', locked, so it can’t be read there, not by people, companies or AI. Only your link and ' + w + '’s copy of the key can open it.')
         : P('It is kept in ' + homeName() + '. Readergather never sends it to any AI service.'),
-      P('Yours to take back: you can delete anything you shared, and your feedback, at any time. ' + w + ' may already have a copy.'),
+      P('Yours to take back: you can delete anything you shared, and your feedback, at any time. The writer may already have a copy.'),
       P('Nothing is tracked. A few things stay only in this browser: your place in a piece, your choices on this page, and anything waiting to be sent.'),
       P('Readergather was made with the help of an AI (Claude, by Anthropic). The AI only helped write the program. It never sees, reads or has access to your work, this reading room, or the program as it runs.')
     ];
@@ -672,13 +700,13 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   function setupShare() {
     var me = state.me, to = 'writer';
     var seg = document.getElementById('share-to'); seg.textContent = '';
-    var opts = me.group ? [['writer', 'Just for ' + me.writer], ['*', 'For the group']] : [];
+    var opts = me.group ? [['writer', 'Just for the writer'], ['*', 'For the group']] : [];
     opts.forEach(function (o) {
       var b = el('button', { type: 'button', 'aria-pressed': String(to === o[0]), text: o[1] });
       b.addEventListener('click', function () { to = o[0]; seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); document.getElementById('share-private').textContent = privateLine(to); });
       seg.appendChild(b);
     });
-    document.getElementById('share-hint').textContent = 'Something of your own for ' + me.writer + ' to read.';
+    document.getElementById('share-hint').textContent = 'Something of your own for the writer to read.';
     document.getElementById('share-private').textContent = privateLine(to);
     var hb = document.getElementById('how-body'); hb.textContent = ''; howText().forEach(function (x) { hb.appendChild(x); });
     var file = null, input = document.getElementById('share-file'), go = document.getElementById('share-go'), title = document.getElementById('share-title');
@@ -718,8 +746,8 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
       api('details', { name: name.value.trim(), email: mail.value.trim() })
         .then(function (r) {
           state.me.name = r.name; state.me.email = r.email;
-          document.getElementById('hi').textContent = 'Hi ' + r.name;
-          go.textContent = 'Save'; fill(); toast('Saved. ' + state.me.writer + ' will see it.');
+          document.getElementById('hi').textContent = 'Hi, ' + r.name;
+          go.textContent = 'Save'; fill(); toast('Saved. The writer will see it.');
         })
         .catch(function (err) { go.textContent = 'Save'; changed(); toast(err.message, true); });
     });
@@ -747,9 +775,9 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   function start() {
     if (!BOOT || !BOOT.key) { document.getElementById('shelves').textContent = 'This link is incomplete. Ask the writer for your link again.'; return; }
     var heading = function (me) {
-      document.getElementById('hi').textContent = 'Hi ' + me.name;
-      document.getElementById('from').textContent = 'From ' + me.writer + '. Your own page: keep this link to yourself.';
-      document.title = 'Your reading room · ' + me.writer;
+      document.getElementById('hi').textContent = 'Hi, ' + me.name;
+      document.getElementById('from').textContent = 'Your own page: keep this link to yourself.';
+      document.title = 'Your reading room';
     };
     // the shelf from last time, at once, while the fresh one comes (the writer's Google can take a few seconds)
     var kept = null;
