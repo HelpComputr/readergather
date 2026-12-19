@@ -32,7 +32,17 @@ main { display: flex; flex-direction: column; gap: 34px; }
   box-shadow: 0 8px 18px rgba(0,0,0,.5), inset 3px 0 0 rgba(255,255,255,.06); }
 .cover:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .motif { position: absolute; left: 0; right: 0; top: 0; opacity: .8; }
-.ctitle { position: relative; overflow-wrap: anywhere; }
+.ctitle { position: relative; display: block; max-width: 100%; overflow: hidden; overflow-wrap: normal; word-break: normal; }
+.ctitle.squeezed { overflow-wrap: anywhere; }
+.opening { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); color: #fff; font: 700 11px/1 'Josefin Sans', sans-serif; letter-spacing: 2px; text-transform: uppercase; }
+.dl { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); text-align: center; width: 100%; }
+.looks { display: flex; width: 100%; border: 1px solid #4a4740; border-radius: 17px; overflow: hidden; }
+.looks button { flex: 1; min-height: 32px; font-size: 13px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 6px; }
+.looks button[aria-pressed="true"] { background: #3a3428; color: var(--gold-ink); }
+.pill[disabled] { opacity: .6; cursor: default; }
+.remove { background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; padding: 4px 8px; text-decoration: underline; text-underline-offset: 3px; }
+.undo { background: none; border: 0; color: var(--gold-ink); font: inherit; font-weight: 600; cursor: pointer; padding: 0 0 0 8px; text-decoration: underline; }
+.shown-hidden { align-self: flex-start; margin-left: 20px; }
 .cauthor { position: absolute; left: 8px; right: 8px; bottom: 12px; font: 700 8.5px/1 'Josefin Sans', sans-serif; letter-spacing: 2px; text-transform: uppercase; opacity: .85; }
 .tag { position: absolute; top: 8px; right: 8px; font: 700 10px/1 'Josefin Sans', sans-serif; letter-spacing: 1.5px; color: #1c1a16; border-radius: 3px; padding: 4px 5px 3px; }
 .meta { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.3; }
@@ -106,7 +116,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       <button class="go" type="submit" id="me-go" disabled>Save</button>
     </form>
   </section>
-  <footer id="foot">Shared with Wordgather.</footer>
+  <footer id="foot">Made with Wordgather.</footer>
 </div>
 <div class="note" id="toast" role="status" hidden></div>
 <script>
@@ -124,7 +134,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
   }
   window.addEventListener('hashchange', function () { location.reload(); });
   var MAX = 40 * 1024 * 1024;
-  var state = { me: null, pieces: [], open: null };
+  var state = { me: null, pieces: [], open: null, showHidden: false };
 
   // ---------- talking to the home: the self-hosted server (fetch) or Google (google.script.run) ----------
   function api(action, args) {
@@ -153,10 +163,11 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     return e;
   }
   var toastTimer = 0;
-  function toast(msg, bad) {
+  function toast(msg, bad, undo) {
     var t = document.getElementById('toast');
     t.textContent = msg; t.hidden = false; t.className = 'note' + (bad ? ' is-bad' : '');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, bad ? 7000 : 3500);
+    if (undo) { var u = el('button', { type: 'button', class: 'undo' }, ['Undo']); u.addEventListener('click', function () { t.hidden = true; undo(); }); t.appendChild(document.createTextNode(' ')); t.appendChild(u); }
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, bad ? 7000 : undo ? 8000 : 3500);
   }
   function day(iso) {
     var d = new Date(iso); if (isNaN(d)) return '';
@@ -173,14 +184,20 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       r.readAsDataURL(file);
     });
   }
-  function download(pieceId, file) {
+  function download(pieceId, file, from) {
+    // something on screen at once: a file can take a few seconds to come from the writer's Drive
+    var busy = null, was = '';
+    if (from && from.classList.contains('cover')) { if (from.querySelector('.opening')) return Promise.resolve(); busy = el('span', { class: 'opening', text: 'Opening…' }); from.appendChild(busy); }
+    else if (from) { if (from.disabled) return Promise.resolve(); was = from.textContent; from.disabled = true; from.textContent = 'Opening…'; }
+    var done = function () { if (busy) busy.remove(); else if (from) { from.disabled = false; from.textContent = was; } };
     return api('file', { piece: pieceId, file: file }).then(function (r) {
+      done();
       var bin = atob(r.b64), bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([bytes], { type: r.type || 'application/octet-stream' }));
       var a = el('a', { href: url, download: r.name }); document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) { done(); toast(e.message, true); });
   }
 
   // ---------- covers, in the shelf's style: muted colour, a fine pattern, a bold title ----------
@@ -191,7 +208,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     ["700 20px/1.05 'Josefin Sans', sans-serif", true], ["900 19px/1.1 'Cinzel', serif", true]];
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function coverEl(p, tag) {
-    var h = hash(p.id + p.title), pal = PALETTES[h % PALETTES.length], ty = TYPES[(h >>> 8) % TYPES.length], mo = (h >>> 16) % 3;
+    var h = p.cover && typeof p.cover.seed === 'number' ? (p.cover.seed >>> 0) : hash(p.id + p.title), pal = PALETTES[h % PALETTES.length], ty = TYPES[(h >>> 8) % TYPES.length], mo = (h >>> 16) % 3;
     var motif = mo === 0 ? 'repeating-linear-gradient(90deg,' + pal[1] + ' 0 1px,transparent 1px 9px)'
       : mo === 1 ? 'repeating-linear-gradient(0deg,' + pal[1] + ' 0 1px,transparent 1px 7px)' : 'linear-gradient(' + pal[1] + ',' + pal[1] + ')';
     var c = el('button', { type: 'button', class: 'cover', style: 'background:' + pal[0] + ';color:' + pal[2], 'aria-label': p.title + ' by ' + p.author + (tag ? ', ' + tag.toLowerCase() : '') }, [
@@ -200,7 +217,7 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       el('span', { class: 'cauthor', text: p.author }),
       tag ? el('span', { class: 'tag', style: 'background:' + (tag === 'NEW' ? '#c9a86a' : '#e8e3d8'), text: tag }) : null,
     ]);
-    c.addEventListener('click', function () { if (p.files[0]) download(p.id, p.files[0]); });
+    c.addEventListener('click', function () { var f = filesFor(p)[0]; if (f) download(p.id, f, c); });
     return c;
   }
   function tagOf(p) {
@@ -208,6 +225,19 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     if (p.myFeedback) return 'NOTES SENT';
     if (p.read) return 'READ';
     return 'NEW';
+  }
+  // Manuscript or Book: Wordgather puts both on the page; the reader's pick is remembered (the writer's look shows first)
+  var LOOKKEY = 'wg-look-' + String((BOOT && BOOT.key) || '').slice(0, 12);
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private browsing: fine */ } return null; }
+  function looksOf(files) { var L = { manuscript: [], book: [] }; files.forEach(function (f) { (/\(book\)( \(\d+\))?\.[a-z0-9]+$/i.test(f) ? L.book : L.manuscript).push(f); }); return L; }
+  function lookOf(p) {
+    var L = looksOf(p.files); if (!L.book.length || !L.manuscript.length) return null;
+    var pref = store(LOOKKEY); if (pref === 'book' || pref === 'manuscript') return pref;
+    return /\(book\)( \(\d+\))?\.[a-z0-9]+$/i.test(p.files[0]) ? 'book' : 'manuscript';
+  }
+  function filesFor(p) {
+    var l = lookOf(p), fs = (l ? looksOf(p.files)[l] : p.files).slice();
+    return fs.sort(function (a, b) { return (/\.pdf$/i.test(b) ? 1 : 0) - (/\.pdf$/i.test(a) ? 1 : 0); });   // the PDF first: it opens anywhere
   }
   function label(f) {
     var ext = (f.match(/\.([a-z0-9]+)$/i) || ['', 'file'])[1].toLowerCase();
@@ -227,7 +257,6 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
         [svgCheck(), p.read ? 'Read' : 'Mark as read']));
       acts.appendChild(el('button', { type: 'button', class: 'btn ' + (p.myFeedback ? 'quiet' : 'gold'), 'aria-expanded': String(state.open === p.id), onclick: function () { state.open = state.open === p.id ? null : p.id; draw(); } },
         [svgUp(), p.myFeedback ? 'Send more feedback' : 'Feedback']));
-      if (p.myFeedback) acts.appendChild(el('span', { class: 'small', text: 'Sent ' + day(p.myFeedback.date) }));
       if (state.open === p.id) acts.appendChild(feedbackPanel(p));
       kids.push(acts);
     } else if (p.feedback.length) {
@@ -237,38 +266,97 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
       });
       kids.push(list);
     }
+    var look = lookOf(p);
+    if (look) {
+      var seg = el('div', { class: 'looks', role: 'group', 'aria-label': 'How it looks' });
+      [['manuscript', 'Manuscript'], ['book', 'Book']].forEach(function (o) {
+        seg.appendChild(el('button', { type: 'button', 'aria-pressed': String(look === o[0]), onclick: function () { store(LOOKKEY, o[0]); draw(); } }, [o[1]]));
+      });
+      kids.push(seg);
+    }
+    var mine = filesFor(p);
+    if (mine.length) kids.push(el('span', { class: 'dl', text: 'Download' }));
     var files = el('div', { class: 'files' });
-    p.files.forEach(function (f) { files.appendChild(el('button', { type: 'button', class: 'pill', onclick: function () { download(p.id, f); } }, [label(f)])); });
+    mine.forEach(function (f) { var b = el('button', { type: 'button', class: 'pill', 'aria-label': 'Download ' + label(f) }, [label(f)]); b.addEventListener('click', function () { download(p.id, f, b); }); files.appendChild(b); });
     kids.push(files);
+    if (state.me && state.me.api >= 3) {
+      var rm = el('button', { type: 'button', class: 'remove' }, [p.hidden ? 'Put back' : 'Remove']);
+      rm.addEventListener('click', function () { setHidden(p, !p.hidden); });
+      kids.push(rm);
+    }
+    if (p.shelf === 'mine' && state.me && state.me.api >= 3) {
+      var re = el('button', { type: 'button', class: 'pill', 'aria-label': 'Try a new cover' }, ['↻ New cover']);
+      re.addEventListener('click', function () {
+        var seed = Math.floor(Math.random() * 4294967296), was = p.cover;
+        p.cover = { seed: seed }; draw();
+        api('cover', { piece: p.id, seed: seed }).then(remember).catch(function (e) { p.cover = was; draw(); toast(e.message, true); });
+      });
+      kids.push(re);
+    }
     return el('div', { class: 'book', 'data-piece': p.id }, kids);
   }
   function svgCheck() { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'; return s; }
   function svgUp() { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></g>'; return s; }
 
   function feedbackPanel(p) {
-    var file = null;
-    var input = el('input', { type: 'file', class: 'sr', id: 'fb-' + p.id });
-    var lab = el('span', { text: 'Or attach a file (Word, PDF, a photo of pages)' });
+    var files = [];
+    var ASK = 'Or attach files: Word, PDF, or photos of your pages';
+    var input = el('input', { type: 'file', class: 'sr', id: 'fb-' + p.id, multiple: true, accept: 'image/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.pages' });
+    var lab = el('span', { text: ASK });
     var note = el('textarea', { rows: '6', maxlength: '20000', class: 'fb-text', placeholder: 'Type your thoughts here: what worked, what didn’t, where you got lost…', 'aria-label': 'Your feedback' });
     var send = el('button', { type: 'button', class: 'btn gold', disabled: true }, ['Send feedback']);
-    var ready = function () { send.disabled = !file && !note.value.trim(); };
-    input.addEventListener('change', function () { file = input.files[0] || null; lab.textContent = file ? file.name : 'Or attach a file (Word, PDF, a photo of pages)'; ready(); });
+    var ready = function () { send.disabled = !files.length && !note.value.trim(); };
+    var drop = el('label', { class: 'drop', for: 'fb-' + p.id }, [lab, input]);
+    input.addEventListener('change', function () {
+      files = Array.prototype.slice.call(input.files || []);
+      var photos = files.filter(isImage).length;
+      lab.textContent = !files.length ? ASK : files.length === 1 ? files[0].name
+        : photos === files.length ? files.length + ' photos chosen' : files.length + ' files chosen';
+      drop.classList.toggle('has', !!files.length);
+      ready();
+    });
     note.addEventListener('input', ready);
     send.addEventListener('click', function () {
       var text = note.value.trim();
-      if (!file && !text) return;
-      if (file && file.size > MAX) return toast('That file is too big (40 MB at most).', true);
-      send.disabled = true; send.textContent = 'Sending…';
+      if (!files.length && !text) return;
+      if (files.some(function (f) { return f.size > MAX && !isImage(f); })) return toast('A file is too big (40 MB at most).', true);
+      send.disabled = true;
       // typed feedback (no file) travels as a small text file, so it lands with the writer like any other feedback
       var typed = function () { return api('feedback', { piece: p.id, name: 'feedback.md', type: 'text/markdown', b64: textB64('# Feedback from ' + state.me.name + ' on ' + p.title + '\n\n' + text + '\n'), note: '' }); };
       var long = text.length > 4000;   // a note with a file holds 4,000 characters; more goes along as its own text
-      var go = file
-        ? readFile(file).then(function (b64) { return api('feedback', { piece: p.id, name: file.name, type: file.type, b64: b64, note: long ? '' : text }); }).then(function () { return long ? typed() : null; })
-        : typed();
-      go.then(function () { state.open = null; toast('Sent. Thank you!'); return load(); })
+      var many = files.length > 1, chain = Promise.resolve();
+      files.forEach(function (f, i) {
+        chain = chain.then(function () {
+          send.textContent = many ? 'Sending ' + (i + 1) + ' of ' + files.length + '…' : 'Sending…';
+          return prepare(f).then(function (x) {
+            // several: "feedback page 1.jpg", "page 2"…, in the order chosen; one file keeps its own name
+            var name = many ? 'feedback page ' + (i + 1) + '.' + x.ext : isImage(f) ? 'feedback photo.' + x.ext : f.name;
+            return api('feedback', { piece: p.id, name: name, type: x.type, b64: x.b64, note: i === 0 && !long ? text : '' });
+          });
+        });
+      });
+      if (!files.length) { send.textContent = 'Sending…'; chain = typed(); }
+      else if (long) chain = chain.then(typed);
+      chain.then(function () { state.open = null; toast('Sent. Thank you!'); return load(); })
         .catch(function (e) { send.disabled = false; send.textContent = 'Send feedback'; toast(e.message, true); });
     });
-    return el('div', { class: 'panel' }, [note, el('label', { class: 'drop', for: 'fb-' + p.id }, [lab, input]), send]);
+    return el('div', { class: 'panel' }, [note, drop, send]);
+  }
+  function isImage(f) { return /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name || ''); }
+  // a phone photo can be 5 MB or more: sent at a size that's still easy to read (2,000 pixels across), so it goes quickly
+  function prepare(f) {
+    var ext = ((f.name || '').match(/\.([a-z0-9]+)$/i) || ['', 'bin'])[1].toLowerCase();
+    var plain = function () { return readFile(f).then(function (b64) { return { b64: b64, type: f.type || '', ext: ext }; }); };
+    if (!isImage(f) || f.size < 1500000 || !window.createImageBitmap) return plain();
+    return createImageBitmap(f).then(function (bm) {
+      var k = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+      c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.85); });
+    }).then(function (blob) {
+      if (!blob) return plain();
+      return readFile(blob).then(function (b64) { return { b64: b64, type: 'image/jpeg', ext: 'jpg' }; });
+    }).catch(plain);
   }
   function textB64(t) {
     var bytes = new TextEncoder().encode(t), bin = '';
@@ -285,15 +373,43 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
     items.forEach(function (p) { row.appendChild(bookEl(p)); });
     return el('section', { class: 'shelf' }, [el('h2', { class: 'cap', text: name }), items.length ? row : el('p', { class: 'empty', text: empty }), el('div', { class: 'rail', 'aria-hidden': 'true' })]);
   }
+  // Remove: off my shelf (and the group's, if it's mine); nothing is deleted, and Undo or "Show removed" brings it back
+  function setHidden(p, on) {
+    p.hidden = on; draw();
+    api('hide', { piece: p.id, hidden: on }).then(function () {
+      remember();
+      if (on) toast('Removed from your reading room.', false, function () { setHidden(p, false); });
+    }).catch(function (e) { p.hidden = !on; draw(); toast(e.message, true); });
+  }
   function draw() {
-    var me = state.me, ps = state.pieces, box = document.getElementById('shelves');
+    var me = state.me, all = state.pieces, box = document.getElementById('shelves');
+    var ps = all.filter(function (p) { return !p.hidden; }), gone = all.filter(function (p) { return p.hidden; });
     box.textContent = '';
     box.appendChild(shelf('From ' + me.writer, ps.filter(function (p) { return p.shelf === 'writer'; }), 'Nothing yet. New pieces appear here first.'));
     box.appendChild(shelf('Your folder', ps.filter(function (p) { return p.shelf === 'mine'; }), 'What you share appears here.'));
     if (me.group) box.appendChild(shelf('The group', ps.filter(function (p) { return p.shelf === 'group'; }), 'Nothing from the group yet.'));
+    if (gone.length) {
+      if (state.showHidden) box.appendChild(shelf('Removed', gone, ''));
+      var tg = el('button', { type: 'button', class: 'remove shown-hidden' }, [state.showHidden ? 'Hide removed' : 'Show removed (' + gone.length + ')']);
+      tg.addEventListener('click', function () { state.showHidden = !state.showHidden; draw(); });
+      box.appendChild(tg);
+    }
+    fitTitles();
   }
+  // a long title: smaller type until each word fits its line (never a word broken in two, unless even the smallest won't do)
+  function fitTitles() {
+    document.querySelectorAll('.ctitle').forEach(function (t) {
+      t.classList.remove('squeezed'); t.style.fontSize = '';
+      var size = parseFloat(getComputedStyle(t).fontSize) || 20, room = 198 - 26 - 34;   // the cover's height, less its padding and the author's line
+      while ((t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > room) && size > 11) { size -= 1; t.style.fontSize = size + 'px'; }
+      if (t.scrollWidth > t.clientWidth + 1) t.classList.add('squeezed');
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles);
+  var SHELFKEY = 'wg-shelf-' + String((BOOT && BOOT.key) || '').slice(0, 12);
+  function remember() { if (state.me) store(SHELFKEY, JSON.stringify({ me: state.me, pieces: state.pieces })); }
   function load() {
-    return api('list').then(function (r) { state.pieces = r.pieces; draw(); });
+    return api('list').then(function (r) { state.pieces = r.pieces; draw(); remember(); });
   }
 
   // ---------- share your own work ----------
@@ -371,17 +487,28 @@ footer { border-top: 1px solid #333; padding-top: 18px; font-size: 14px; color: 
 
   function start() {
     if (!BOOT || !BOOT.key) { document.getElementById('shelves').textContent = 'This link is incomplete. Ask the writer for your link again.'; return; }
-    api('me').then(function (me) {
-      state.me = me;
+    var heading = function (me) {
       document.getElementById('hi').textContent = 'Hi ' + me.name;
       document.getElementById('from').textContent = 'From ' + me.writer + '. Your own page: keep this link to yourself.';
       document.title = 'Your reading room · ' + me.writer;
-      document.getElementById('foot').textContent = 'Shared with Wordgather. The files stay with ' + me.writer + '.';
+    };
+    // the shelf from last time, at once, while the fresh one comes (the writer's Google can take a few seconds)
+    var kept = null;
+    try { kept = JSON.parse(store(SHELFKEY) || 'null'); } catch (e) { kept = null; }
+    if (kept && kept.me && kept.pieces) { state.me = kept.me; state.pieces = kept.pieces; heading(kept.me); draw(); }
+    // both questions at once: who I am, and what's on my shelf
+    Promise.all([api('me'), api('list')]).then(function (r) {
+      var me = r[0];
+      state.me = me; state.pieces = r[1].pieces;
+      heading(me);
       welcome(me);
       setupShare();
       setupMe();
-      return load();
-    }).catch(function (e) { document.getElementById('shelves').textContent = e.message; });
+      draw(); remember();
+    }).catch(function (e) {
+      try { localStorage.removeItem(SHELFKEY); } catch (x) { /* fine */ }
+      state.pieces = []; document.getElementById('shelves').textContent = e.message;
+    });
   }
   start();
 })();
