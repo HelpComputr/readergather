@@ -23,6 +23,8 @@ h1 { margin: 4px 0 0; font-weight: 400; font-size: 38px; line-height: 1.1; }
 .cap { font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); font-weight: 400; margin: 0 0 0 20px; }
 main { display: flex; flex-direction: column; gap: 34px; }
 .shelf { display: flex; flex-direction: column; gap: 16px; }
+.keep { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 24px; }
+.keep .btn { align-self: flex-start; }
 .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; padding: 0 4px; }
 .rail { height: 5px; border-radius: 2px; background: #3a3428; box-shadow: 0 6px 10px rgba(0,0,0,.45); }
 .empty { color: var(--muted); font-style: italic; margin: 0 0 0 20px; }
@@ -140,6 +142,11 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
       <label><span class="lbl">Your email (optional)</span><input type="email" id="me-email" maxlength="200" autocomplete="email" inputmode="email"></label>
       <button class="go" type="submit" id="me-go" disabled>Save</button>
     </form>
+  </section>
+  <section class="keep" id="keep-box" hidden>
+    <h2 class="cap">Keep a copy</h2>
+    <p class="sub" style="margin:0 0 10px">Every piece here, the Pile too, in one file to keep on this device. Pieces you open also stay on this device, so they open even when your reading room can’t be reached.</p>
+    <button type="button" class="btn quiet" id="keep-go">Download everything</button>
   </section>
   <footer id="foot">Made with Readergather.</footer>
 </div>
@@ -362,18 +369,120 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
     if (from && from.classList.contains('cover')) { if (from.querySelector('.opening')) return Promise.resolve(); busy = el('span', { class: 'opening', text: 'Opening…' }); from.appendChild(busy); }
     else if (from) { if (from.disabled) return Promise.resolve(); was = from.textContent; from.disabled = true; from.textContent = 'Opening…'; }
     var done = function () { if (busy) busy.remove(); else if (from) { from.disabled = false; from.textContent = was; } };
-    return api('file', { piece: pieceId, file: file }).then(function (r) {
-      return unlockBytes(unb64(r.b64)).then(function (bytes) { return { r: r, bytes: bytes }; });
+    return getFile(pieceId, file).then(function (r) {
+      return unlockBytes(unb64(r.b64)).then(function (bytes) { return { r: { name: r.name, type: r.type }, bytes: bytes }; });
     }).then(function (x) {
       done();
       var r = x.r, bytes = x.bytes;
       // a locked piece's files have plain names at the home: name the download from its title here
-      var pc = state.pieces.filter(function (q) { return q.id === pieceId; })[0];
-      if (pc && pc.wasLocked && /^manuscript( \(book\))?\.[a-z0-9]+$/i.test(r.name)) r.name = pc.title.replace(/[\\/:*?"<>|]/g, ' ').trim() + (/\(book\)/.test(r.name) ? ' (book)' : '') + r.name.slice(r.name.lastIndexOf('.'));
+      r.name = nameFor(state.pieces.filter(function (q) { return q.id === pieceId; })[0], r.name);
       var url = URL.createObjectURL(new Blob([bytes], { type: typeFor(r.name, r.type) }));
       var a = el('a', { href: url, download: r.name }); document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }).catch(function (e) { done(); toast(e.message, true); });
+  }
+
+  // ---------- copies on this device: each file opened is kept (locked, as it came), for when the room can't be reached ----------
+  var CKEY = String((BOOT && BOOT.key) || '').slice(0, 12);
+  var copiesP = null;
+  function copies() {
+    if (!copiesP) copiesP = new Promise(function (ok, no) {
+      if (!window.indexedDB) return no(new Error('none'));
+      var r = indexedDB.open('wg-copies', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('f'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+    return copiesP;
+  }
+  function copyKey(p, file) { return CKEY + '|' + p.id + '|' + (p.version || 0) + '|' + file; }
+  function keepCopy(k, r) {
+    return copies().then(function (d) { return new Promise(function (ok) { var t = d.transaction('f', 'readwrite'); t.objectStore('f').put({ name: r.name, type: r.type, b64: r.b64 }, k); t.oncomplete = t.onerror = t.onabort = function () { ok(); }; }); }, function () { /* no room on this device: fine */ });
+  }
+  function copyOf(k) {
+    return copies().then(function (d) { return new Promise(function (ok) { var g = d.transaction('f').objectStore('f').get(k); g.onsuccess = function () { ok(g.result || null); }; g.onerror = function () { ok(null); }; }); }, function () { return null; });
+  }
+  /** Copies of pieces that are gone, or replaced by a newer version, are let go. */
+  function tidyCopies() {
+    var want = {}; state.pieces.forEach(function (p) { want[CKEY + '|' + p.id + '|' + (p.version || 0) + '|'] = 1; });
+    return copies().then(function (d) {
+      var t = d.transaction('f', 'readwrite'), st = t.objectStore('f'), c = st.openCursor();
+      c.onsuccess = function () {
+        var cur = c.result; if (!cur) return;
+        var k = String(cur.key), head = k.slice(0, k.indexOf('|', k.indexOf('|', k.indexOf('|') + 1) + 1) + 1);
+        if (k.indexOf(CKEY + '|') === 0 && !want[head]) cur.delete();
+        cur.continue();
+      };
+    }, function () { /* none kept */ });
+  }
+  /** A file of a piece: from the room, kept on this device as it comes; when the room can't be reached, the kept copy. */
+  function getFile(pieceId, file) {
+    var p = state.pieces.filter(function (q) { return q.id === pieceId; })[0] || { id: pieceId, version: 0 };
+    var k = copyKey(p, file);
+    return api('file', { piece: pieceId, file: file }).then(function (r) { keepCopy(k, r); return r; }, function (e) {
+      if (!e.offline) throw e;
+      return copyOf(k).then(function (c) { if (c) return c; throw new Error('This isn’t on this device yet. It opens when your reading room is back.'); });
+    });
+  }
+  /** A download's name: a locked piece's files have plain names at the home, so name it from its title here. */
+  function nameFor(pc, name) {
+    if (pc && pc.wasLocked && /^manuscript( \(book\))?\.[a-z0-9]+$/i.test(name)) return pc.title.replace(/[\\/:*?"<>|]/g, ' ').trim() + (/\(book\)/.test(name) ? ' (book)' : '') + name.slice(name.lastIndexOf('.'));
+    return name;
+  }
+
+  // ---------- Download everything: one .zip (stored, not squeezed: PDFs and Word files are already compressed) ----------
+  var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xffffffff; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function zip(entries) {
+    var enc = new TextEncoder(), now = new Date(), parts = [], dir = [], at = 0;
+    var time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var head = function (sig, size) { var h = new DataView(new ArrayBuffer(size)); h.setUint32(0, sig, true); return h; };
+    entries.forEach(function (e) {
+      var name = enc.encode(e.name), crc = crc32(e.bytes), n = e.bytes.length;
+      var h = head(0x04034b50, 30);
+      h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, time, true); h.setUint16(12, date, true);
+      h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      var c = head(0x02014b50, 46);
+      c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, time, true); c.setUint16(14, date, true);
+      c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, name.length, true); c.setUint32(42, at, true);
+      parts.push(new Uint8Array(h.buffer), name, e.bytes); dir.push(new Uint8Array(c.buffer), name);
+      at += 30 + name.length + n;
+    });
+    var size = 0; dir.forEach(function (d) { size += d.length; });
+    var end = head(0x06054b50, 22);
+    end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+    return new Blob(parts.concat(dir, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+  function safe(t) { return String(t || 'Untitled').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'Untitled'; }
+  function downloadAll(btn) {
+    if (btn.disabled) return;
+    var me = state.me, list = [];
+    state.pieces.forEach(function (p) {
+      var where = piled(p) ? 'Pile' : p.shelf === 'mine' ? 'Your folder' : p.shelf === 'group' ? 'The group' : 'From ' + me.writer;
+      filesFor(p).forEach(function (f) { list.push({ p: p, file: f, where: where }); });
+    });
+    if (!list.length) return toast('Nothing here to download yet.');
+    var was = btn.textContent, entries = [], used = {}, missed = 0, i = 0;
+    btn.disabled = true;
+    var next = function () {
+      if (i >= list.length) return Promise.resolve();
+      var x = list[i++];
+      btn.textContent = 'Getting ' + i + ' of ' + list.length + '…';
+      return getFile(x.p.id, x.file).then(function (r) { return unlockBytes(unb64(r.b64)).then(function (bytes) {
+        var dot = r.name.lastIndexOf('.'), ext = dot > 0 ? r.name.slice(dot).toLowerCase() : '';
+        var base = safe(x.where) + '/' + safe(x.p.title) + (/\(book\)( \(\d+\))?\.[a-z0-9]+$/i.test(r.name) ? ' (book)' : '');
+        var path = base + ext; for (var k = 2; used[path.toLowerCase()]; k++) path = base + ' (' + k + ')' + ext;
+        used[path.toLowerCase()] = 1; entries.push({ name: path, bytes: bytes });
+      }); }, function () { missed++; }).then(next);
+    };
+    next().then(function () {
+      btn.disabled = false; btn.textContent = was;
+      if (!entries.length) return toast('Your reading room can’t be reached right now, and nothing is on this device yet.', true);
+      var url = URL.createObjectURL(zip(entries));
+      var d = new Date(), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var a = el('a', { href: url, download: 'Reading room ' + ymd + '.zip' }); document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+      toast(missed ? 'Downloaded ' + entries.length + ' file' + (entries.length === 1 ? '' : 's') + '. ' + missed + ' couldn’t be reached; try again later for those.' : 'Downloaded. ' + entries.length + ' file' + (entries.length === 1 ? '' : 's') + ', unlocked, in one .zip.', !!missed);
+    });
   }
 
   function typeFor(name, given) {
@@ -398,7 +507,7 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
   function readHere(p, file, from) {
     if (from.disabled) return;
     var was = from.textContent; from.disabled = true; from.textContent = 'Opening…';
-    api('file', { piece: p.id, file: file }).then(function (r) { return unlockBytes(unb64(r.b64)); }).then(function (bytes) {
+    getFile(p.id, file).then(function (r) { return unlockBytes(unb64(r.b64)); }).then(function (bytes) {
       from.disabled = false; from.textContent = was;
       var doc = new DOMParser().parseFromString('<body>' + new TextDecoder().decode(bytes) + '</body>', 'text/html');
       var art = el('article', {}); clean(doc.body, art);
@@ -782,7 +891,10 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
     // the shelf from last time, at once, while the fresh one comes (the writer's Google can take a few seconds)
     var kept = null;
     try { kept = JSON.parse(store(SHELFKEY) || 'null'); } catch (e) { kept = null; }
-    if (kept && kept.me && kept.pieces) { state.me = kept.me; state.pieces = kept.pieces; heading(kept.me); draw(); }
+    if (kept && kept.me && kept.pieces) {
+      state.me = kept.me; state.pieces = kept.pieces; heading(kept.me); draw();
+      var kg0 = document.getElementById('keep-go'); document.getElementById('keep-box').hidden = false; kg0.onclick = function () { downloadAll(kg0); };   // works from kept copies too
+    }
     // both questions at once: who I am, and what's on my shelf
     Promise.all([api('me'), api('list').then(function (l) { return openPieces(l.pieces); })]).then(function (r) {
       var me = r[0];
@@ -791,7 +903,9 @@ details.how p { margin: 8px 0 0; line-height: 1.5; }
       welcome(me);
       setupShare();
       setupMe();
-      draw(); remember();
+      draw(); remember(); tidyCopies();
+      var kg = document.getElementById('keep-go'); document.getElementById('keep-box').hidden = false;
+      if (!kg.onclick) kg.onclick = function () { downloadAll(kg); };
       queued().then(function (q) { if (q.length) back(); });   // things kept from last time, when it couldn't be reached
     }).catch(function (e) {
       // can't be reached: the shelf from last time stays, and it tries again by itself
