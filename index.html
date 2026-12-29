@@ -107,6 +107,11 @@ body:not(.wide) .drawer { width: 100%; }
 .x { width: 44px; height: 44px; margin: -7px -7px -7px 0; border: 0; background: transparent; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; }
 .x span { width: 30px; height: 30px; border: 1.5px solid var(--handle); border-radius: var(--r-s); display: flex; align-items: center; justify-content: center; }
 .x:hover span { border-color: var(--gold); color: var(--gold); }
+.ib { width: 30px; height: 30px; margin-left: auto; margin-right: 8px; border: 1.5px solid var(--handle); border-radius: 50%; background: transparent; color: var(--ink-soft); font: italic 600 14px/1 var(--serif); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.ib:hover, .ib[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+.ib.small { width: 22px; height: 22px; font-size: 12px; margin: 0 0 0 8px; }
+.inote { background: var(--card); color: var(--ink); border-right: 1px solid var(--gold-line); border-radius: var(--r-xs); box-shadow: var(--sh-card); padding: 10px 14px; margin: 12px 0 4px; font: 14px/1.5 var(--serif); }
+.inote p { margin: 0 0 6px; } .inote p:last-child { margin: 0; }
 .cards { display: flex; flex-direction: column; }
 .icard { text-align: left; width: 100%; border: 0; background: var(--card); color: var(--ink); border-radius: var(--r-xs); padding: 12px 14px 14px; box-shadow: var(--sh-card); }
 .icard + .icard { margin-top: -4px; }
@@ -267,11 +272,11 @@ body:not(.wide) .turnbtn { display: none; }
   <div class="shelves" id="shelves"><p class="empty">Opening your library…</p></div>
 </main>
 
-<aside class="drawer left" id="cat" aria-label="Card Catalogue" aria-hidden="true"></aside>
+<aside class="drawer left" id="cat" aria-label="Card Catalog" aria-hidden="true"></aside>
 <aside class="drawer right" id="opts" aria-label="Stamp Options" aria-hidden="true"></aside>
 
 <nav class="bar" id="bar">
-  <button class="corner" id="catbtn" aria-expanded="false" aria-controls="cat" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M3 11h18M10 15h4M7 7V5h10v2"/></svg><span class="word">Card Catalogue</span></button>
+  <button class="corner" id="catbtn" aria-expanded="false" aria-controls="cat" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M3 11h18M10 15h4M7 7V5h10v2"/></svg><span class="word">Card Catalog</span></button>
   <button class="label" id="barlabel" type="button"></button>
   <button class="corner" id="optbtn" aria-expanded="false" aria-controls="opts" type="button"><span class="word">Stamp Options</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></button>
 </nav>
@@ -1912,6 +1917,12 @@ var qrcode = function() {
   var MAX = 40 * 1024 * 1024, MOVE = 250;
 
   // ---------- small helpers (titles, notes and writing are text, never HTML) ----------
+  /** 0.87 (pdpdw): an "i": a tap shows (or hides) a short note just under the thing it explains */
+  function infoBtn(label, lines, small) {
+    var note = el('div', { class: 'inote', hidden: '' }, lines.map(function (t) { return el('p', { text: t }); }));
+    var b = el('button', { type: 'button', class: 'ib' + (small ? ' small' : ''), 'aria-label': label, 'aria-expanded': 'false', onclick: function () { var on = note.hasAttribute('hidden'); if (on) note.removeAttribute('hidden'); else note.setAttribute('hidden', ''); b.setAttribute('aria-expanded', String(on)); } }, ['i']);
+    return { btn: b, note: note };
+  }
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
     for (var k in attrs || {}) {
@@ -1951,6 +1962,19 @@ var qrcode = function() {
   };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private browsing: fine */ } return null; }
   function storeJ(k, v, skip) { if (v === undefined) { try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } } store(k, JSON.stringify(v, skip ? function (key, x) { return skip.indexOf(key) >= 0 ? undefined : x; } : undefined)); return null; }
+  // 0.86 (q85-pin): updates to this page reach every reader at once, except one that would break feedback they have
+  // made. Highlights and notes kept on this device carry the format they were written in (rg-mf). A page that can't
+  // read that format opens the copy of the page that wrote it (kept at v<format>/ beside this one), so their marks keep
+  // their words; once they have sent their note, the next visit is on the newest page. Today every format is read here.
+  var MARKS_FORMAT = 1, READS_FORMATS = [1];
+  (function pinIfNeeded() {
+    var f = Number(store('rg-mf') || MARKS_FORMAT);
+    if (READS_FORMATS.indexOf(f) >= 0) return;
+    var has = false; try { for (var i = 0; i < localStorage.length; i++) if (/^rg-m-/.test(localStorage.key(i) || '')) { has = true; break; } } catch (e) { /* */ }
+    if (!has) { store('rg-mf', String(MARKS_FORMAT)); return; }
+    // only the shared page keeps older copies (a page served by the writer's own Google script is always its newest)
+    if (/\.github\.io$/.test(location.host) && !/\/v\d+\/$/.test(location.pathname)) location.replace(location.pathname.replace(/[^/]*$/, '') + 'v' + f + '/' + location.search + location.hash);
+  })();
   var toastTimer = 0;
   function toast(msg, bad, undo) {
     var t = document.getElementById('toast');
@@ -1984,7 +2008,14 @@ var qrcode = function() {
   }
   function isLocked(t) { return typeof t === 'string' && /^wge1:[A-Za-z0-9_-]{20,}$/.test(t); }
   function lockedBytes(b) { return b.length > 16 && MAGIC.every(function (m, i) { return b[i] === m; }); }
-  function unlockText(raw, t) {
+  /** 0.87: a room can have more than one key (its current one first, then older ones): try each in turn */
+  function locksOf(r) { return [r.lock].concat(r.olds || []).filter(Boolean); }
+  function eachKey(list, f) { list = Array.isArray(list) ? list : [list]; var i = 0;
+    var next = function (e) { if (i >= list.length) return Promise.reject(e || new Error('This is locked. Ask the writer for your new link.')); return Promise.resolve().then(function () { return f(list[i++]); }).catch(next); };
+    return list.length > 1 ? next() : f(list[0]); }
+  function unlockText(raw, t) { return eachKey(raw, function (k) { return unlockText1(k, t).then(function (x) { if (x === null && Array.isArray(raw) && raw.length > 1) throw new Error('wrong key'); return x; }); }).catch(function () { return null; }); }
+  function unlockBytes(raw, b) { return eachKey(raw, function (k) { return unlockBytes1(k, b); }); }
+  function unlockText1(raw, t) {
     if (!isLocked(t)) return Promise.resolve(t);
     return cryptoKey(raw).then(function (k) {
       if (!k) return null;
@@ -1992,7 +2023,7 @@ var qrcode = function() {
       return crypto.subtle.decrypt({ name: 'AES-GCM', iv: r.slice(0, 12) }, k, r.slice(12)).then(function (b) { return new TextDecoder().decode(b); });
     }).catch(function () { return null; });
   }
-  function unlockBytes(raw, b) {
+  function unlockBytes1(raw, b) {
     if (!lockedBytes(b)) return Promise.resolve(b);
     return cryptoKey(raw).then(function (k) {
       if (!k) throw new Error('This is locked. Ask the writer for your new link.');
@@ -2021,7 +2052,8 @@ var qrcode = function() {
     // the same reader key is the same room, also after the writer's home moved (the id keeps the first address)
     var r = LIB.rooms.filter(function (x) { return x.id === id || (x.key === key && !!x.gas === !!gas); })[0];
     if (!r) { r = { id: id, endpoint: endpoint, key: key, lock: lock || '', gas: !!gas, added: new Date().toISOString() }; LIB.rooms.push(r); r.fresh = true; }
-    else if (lock && !r.lock) r.lock = lock;
+    // 0.87: a link always brings the key that opens what's on the shelf now; the older key is kept for what came before
+    else if (lock && r.lock !== lock) { if (r.lock) r.olds = [r.lock].concat((r.olds || []).filter(function (x) { return x !== lock && x !== r.lock; })).slice(0, 4); r.lock = lock; }
     return r;
   }
   function addGroup(starter, id, joinKey, lock) {
@@ -2062,6 +2094,9 @@ var qrcode = function() {
       if (p.length >= 4 && /^https?:\/\/[^\s#]+$/.test(p[0])) { var g1 = addGroup(p[0], p[1], p[2], lock(p[3])); return { group: g1.gid }; }
     }
     var ep = /^[A-Za-z0-9_-]{10,200}$/.test(q.s || '') ? 'https://script.google.com/macros/s/' + q.s + '/exec' : /^https?:\/\/[^\s#]+$/.test(q.e || '') ? q.e : '';
+    // 0.87: a new link (the writer made it; the old one stopped working): the room on this device takes the new key, so
+    // its highlights, notes and place stay with it
+    if (ep && q.k && /^[A-Za-z0-9_-]{6,80}$/.test(q.was || '')) { var old = LIB.rooms.filter(function (x) { return x.key === q.was; })[0]; if (old) { old.key = q.k; old.endpoint = ep; saveLib(); } }
     if (ep && q.k) { var r1 = addRoom(ep, q.k, lock(q.x)); return { room: r1.id }; }
     return {};
   }
@@ -2110,7 +2145,7 @@ var qrcode = function() {
   };
   function openPiece(s, p) {
     var fb = p.feedback || [];
-    return Promise.all([unlockText(s.lock, p.title), unlockText(s.lock, p.note || ''), unlockText(s.lock, p.ask || ''), p.myFeedback ? unlockText(s.lock, p.myFeedback.note || '') : ''].concat(fb.map(function (f) { return unlockText(s.lock, f.note || ''); })))
+    return Promise.all([unlockText(locksOf(s), p.title), unlockText(locksOf(s), p.note || ''), unlockText(locksOf(s), p.ask || ''), p.myFeedback ? unlockText(locksOf(s), p.myFeedback.note || '') : ''].concat(fb.map(function (f) { return unlockText(locksOf(s), f.note || ''); })))
       .then(function (r) {
         p.shut = r[0] === null; p.wasLocked = isLocked(p.title);
         p.title = r[0] === null ? 'Locked' : r[0]; p.note = r[1] || ''; p.ask = r[2] || '';
@@ -2209,7 +2244,7 @@ var qrcode = function() {
   // ---------- loading every shelf ----------
   function loadAll() {
     var jobs = LIB.rooms.map(function (r) {
-      var s = new Shelf({ qid: r.id, roomId: r.id, at: r, key: r.key, lock: r.lock, kind: 'room' });
+      var s = new Shelf({ qid: r.id, roomId: r.id, at: r, key: r.key, lock: r.lock, olds: r.olds || [], kind: 'room' });
       return s.load();
     });
     LIB.groups.forEach(function (g) { jobs.push(loadGroup(g)); });
@@ -2273,7 +2308,7 @@ var qrcode = function() {
   function mine(s, p) { return storeJ(pk(s, p)) || {}; }
   function saveMine(s, p, o) { storeJ(pk(s, p), o); }
   function marksOf(s, p) { return storeJ('rg-m-' + s.qid + '-' + p.id) || []; }
-  function saveMarks(s, p, m) { storeJ('rg-m-' + s.qid + '-' + p.id, m); }
+  function saveMarks(s, p, m) { storeJ('rg-m-' + s.qid + '-' + p.id, m); store('rg-mf', String(MARKS_FORMAT)); }
 
   // ---------- drawing the library ----------
   function currentSel() {
@@ -2383,7 +2418,9 @@ var qrcode = function() {
   function newCount(s) { return s.pieces.filter(function (p) { return p.shelf !== 'mine' && !p.read && !p.myFeedback; }).length; }
   function drawCatalogue() {
     var box = document.getElementById('cat'); box.textContent = '';
-    box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Card Catalogue' }), el('button', { type: 'button', class: 'x', 'aria-label': 'Close the Card Catalogue', onclick: function () { drawer('cat', false); } }, [el('span', {}, [svg(I.x)])])]));
+    var ci = infoBtn('About the Card Catalog', ['Every writer and reading group whose link you opened is here, one card each. Tap a card to read their shelf.', 'Your highlights and notes stay on this device. Only your place in a piece is kept with the writer’s shelf, so another device opens where you left off.']);
+    box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Card Catalog' }), ci.btn, el('button', { type: 'button', class: 'x', 'aria-label': 'Close the Card Catalog', onclick: function () { drawer('cat', false); } }, [el('span', {}, [svg(I.x)])])]));
+    box.appendChild(ci.note);
     var sel = state.pick;
     if (LIB.rooms.length) {
       box.appendChild(el('div', { class: 'lab', text: 'Writers' }));
@@ -2424,7 +2461,9 @@ var qrcode = function() {
       el('button', { type: 'button', class: 'rub' + (showCode ? ' main' : ''), onclick: function () { showCode = !showCode; drawCatalogue(); } }, [showCode ? 'Hide code' : 'Show code']),
       el('a', { class: 'rub', href: 'mailto:?subject=' + encodeURIComponent('My Readergather library card') + '&body=' + encodeURIComponent('Open this to see your whole library:\n\n' + link) }, ['Email it to me'])
     ]);
-    var kids = [el('div', { class: 'head' }, [el('b', { text: 'Library card' }), el('i', { text: LIB.me || '' })]), list];
+    // the card's own "i" (what the card is for): the drawer's "i" says what the Catalog is, so nothing shows twice
+    var li = infoBtn('About your library card', ['Your library card is your whole library in one link: open it on another phone or computer and every writer and group comes with it.', 'Anyone with the link sees your library, so keep it like a house key. A writer can change their link; their cards here then take the new one.'], true);
+    var kids = [el('div', { class: 'head' }, [el('b', { text: 'Library card' }), li.btn, el('i', { text: LIB.me || '' })]), li.note, list];
     if (showCode) {
       var code = qrEl(link);
       kids.push(el('div', { class: 'qr' }, [code || el('span', { text: 'The code can’t be made here.' }), el('span', { text: 'Scan this with your other phone or computer to open your whole library there.' })]));
@@ -2503,7 +2542,9 @@ var qrcode = function() {
   function reduce() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function drawOptions() {
     var box = document.getElementById('opts'); box.textContent = '';
-    box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Stamp Options' }), el('button', { type: 'button', class: 'x', 'aria-label': 'Close Stamp Options', onclick: function () { drawer('opt', false); } }, [el('span', {}, [svg(I.x)])])]));
+    var oi = infoBtn('About Stamp Options', ['How the page looks while you read: the type, its size, the paper and the light. Each stamp changes it at once.', 'These choices are kept on this device only.']);
+    box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Stamp Options' }), oi.btn, el('button', { type: 'button', class: 'x', 'aria-label': 'Close Stamp Options', onclick: function () { drawer('opt', false); } }, [el('span', {}, [svg(I.x)])])]));
+    box.appendChild(oi.note);
     OPTS.forEach(function (g) {
       var grp = el('div', { class: 'optgroup' }, [el('div', { class: 'lab', text: g.group })]);
       g.rows.forEach(function (r) {
@@ -2565,7 +2606,7 @@ var qrcode = function() {
     var next = function () {
       if (i >= list.length) return Promise.resolve();
       var x = list[i++]; btn.textContent = 'Getting ' + i + ' of ' + list.length + '…';
-      return getFile(x.s, x.p, x.file).then(function (r) { return unlockBytes(x.s.lock, unb64(r.b64)).then(function (bytes) {
+      return getFile(x.s, x.p, x.file).then(function (r) { return unlockBytes(locksOf(x.s), unb64(r.b64)).then(function (bytes) {
         var ext = (r.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
         var base = safeName(x.p.author) + '/' + safeName(x.p.title) + (/\(book\)/.test(r.name) ? ' (book)' : '');
         var path = base + ext; for (var k = 2; used[path.toLowerCase()]; k++) path = base + ' (' + k + ')' + ext;
@@ -2662,7 +2703,7 @@ var qrcode = function() {
   }
   function fetchDownload(s, p, file, from) {
     toast('Opening…');
-    return getFile(s, p, file).then(function (r) { return unlockBytes(s.lock, unb64(r.b64)).then(function (bytes) {
+    return getFile(s, p, file).then(function (r) { return unlockBytes(locksOf(s), unb64(r.b64)).then(function (bytes) {
       var ext = (r.name.match(/\.[a-z0-9]+$/i) || [''])[0];
       var name = (p.wasLocked || /^manuscript/i.test(r.name) ? safeName(p.title) + (/\(book\)/.test(r.name) ? ' (book)' : '') + ext : r.name);
       if (from) name = safeName(p.title) + ' — notes from ' + safeName(from) + ext;
@@ -2723,7 +2764,7 @@ var qrcode = function() {
     document.getElementById('barlabel').textContent = '';
     view.textContent = ''; view.appendChild(el('p', { class: 'empty', style: 'padding:40px', text: 'Opening…' }));
     var d = downloadsOf(p);
-    var go = c.read === 'here' && d.reading ? getFile(s, p, d.reading).then(function (r) { return unlockBytes(s.lock, unb64(r.b64)); }).then(function (b) { return blocksOf(new TextDecoder().decode(b)); }) : Promise.resolve([]);
+    var go = c.read === 'here' && d.reading ? getFile(s, p, d.reading).then(function (r) { return unlockBytes(locksOf(s), unb64(r.b64)); }).then(function (b) { return blocksOf(new TextDecoder().decode(b)); }) : Promise.resolve([]);
     go.then(function (blocks) {
       R.blocks = blocks;
       var m = mine(s, p);
@@ -3279,7 +3320,7 @@ var qrcode = function() {
     if (!firstEver) {
       paper(el('div', { class: 'papercard on-paper', role: 'dialog', 'aria-label': 'Welcome' }, [
         el('div', { class: 'head' }, [el('b', { text: possessive(w) + ' bookshelf is here too' })]),
-        el('div', { text: possessive(w) + ' card is in your Card Catalogue. Tap a card there to change shelves.' }),
+        el('div', { text: possessive(w) + ' card is in your Card Catalog. Tap a card there to change shelves.' }),
         el('div', {}, [el('button', { type: 'button', class: 'rub main big', onclick: closePaper }, ['Got it'])])
       ]));
       return;

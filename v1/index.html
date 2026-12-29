@@ -1,0 +1,3365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Readergather">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#191919">
+<title>Readergather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@900&family=Anton&family=Bebas+Neue&family=Josefin+Sans:wght@700&family=Cinzel:wght@900&display=swap" rel="stylesheet">
+<style>
+/* Readergather: a little reading library. Wordgather's look (DESIGN.md, "The reader page"): every value is a token here. */
+:root {
+  --bg: #191919; --drawer: #252525; --card: #303030; --card-back: #2a2a2a; --bar: #121212; --line: #3a3a3a; --shelf: #3a3428;
+  --ink: #ddd; --ink-soft: #bdb8ae; --muted: #9a968e; --handle: #6f6b64;
+  --gold: #c9a86a; --gold-hi: #e8c88a; --gold-dark: #7c5d26; --gold-darker: #57400f; --gold-line: rgba(201,168,106,.28); --gold-ring: rgba(201,168,106,.55);
+  --paper: #f7f1e2; --paper-ink: #26221b; --paper-muted: #6a5f50; --card-paper: #efe7d6; --card-paper-ink: #2b2620; --card-paper-muted: #5e574c;
+  --stamp-paper: #f4efe4; --stamp-ground: #1d1b18; --dash: rgba(154,150,142,.55); --dash-paper: rgba(94,87,76,.55); --rule-blue: rgba(96,132,186,.35);
+  --mark: rgba(242,201,76,.45); --select: rgba(80,140,220,.28);
+  --r-paper: 1.5px; --r-xs: 3px; --r-s: 6px;
+  --sh-low: 0 2px 4px rgba(0,0,0,.3); --sh-float: 0 6px 18px rgba(0,0,0,.3); --sh-page: 0 4px 30px rgba(0,0,0,.5); --sh-card: 0 -2px 8px rgba(0,0,0,.35);
+  --move: .25s; --ease: cubic-bezier(.2,.7,.2,1); --fade: .12s;
+  --bar-h: 52px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --drawer-w: 340px;
+  --ui: Inter, -apple-system, system-ui, 'Segoe UI', sans-serif; --serif: 'Libre Baskerville', Georgia, serif;
+  --text-xs: 11px; --text-s: 12px; --text-m: 13px; --text-l: 14px; --text-xl: 16px; --text-xxl: 18px;
+}
+body.less { --move: 0s; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); height: 100%; }
+body { font: var(--text-l)/1.5 var(--ui); -webkit-text-size-adjust: 100%; overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lab { font: 600 var(--text-xs) var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* rubber stamps (actions): see-through, ink outline; pointed at, the ink a step stronger */
+.rub { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; background: transparent; border: 1.5px solid var(--gold); border-radius: var(--r-s); color: var(--gold); font: var(--text-m) var(--ui); }
+.rub:hover { color: var(--gold-hi); border-color: var(--gold-hi); }
+a.rub { text-decoration: none; }
+.rub[disabled] { border-style: dashed; border-color: var(--dash); color: var(--muted); cursor: default; opacity: .5; }
+.rub.big { min-height: 44px; font-size: var(--text-l); }
+.on-paper .rub { color: var(--gold-dark); border-color: var(--gold-dark); }
+.on-paper .rub:hover { color: var(--gold-darker); border-color: var(--gold-darker); }
+.on-paper .rub.main { border-width: 2px; font-weight: 500; }
+.quiet { background: none; border: 0; color: var(--muted); font: var(--text-s) var(--ui); padding: 6px 6px; min-height: 32px; }
+.quiet:hover { color: var(--gold); }
+.on-paper .quiet { color: var(--card-paper-muted); }
+.on-paper .quiet:hover { color: var(--gold-dark); }
+/* paper stamps (choices): an empty place is dotted; the chosen one is the stamp itself */
+.spot { position: relative; width: 120px; height: 96px; border: 1.2px dashed var(--dash); border-radius: var(--r-paper); background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; font: var(--text-m) var(--serif); padding: 0; }
+.spot:hover { color: var(--gold); }
+.spot[aria-disabled="true"] { opacity: .5; cursor: default; }
+.spot[aria-disabled="true"]:hover { color: var(--muted); }
+.placed { position: absolute; top: 0; width: 120px; height: 96px; background: var(--stamp-paper); border-radius: var(--r-paper); box-shadow: 0 0 0 1px var(--gold-ring), var(--sh-low); transition: left var(--stamp-move, .25s) var(--ease); pointer-events: none; }
+.placed > span { position: absolute; inset: 6px; background: var(--stamp-ground); box-shadow: inset 0 0 0 1px rgba(201,168,106,.75); border-radius: 1px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: var(--gold); font: var(--text-m) var(--serif); }
+.stamps { position: relative; display: flex; gap: 12px; flex-wrap: wrap; }
+.mini .spot, .mini .placed { width: 76px; height: 46px; font-size: var(--text-s); gap: 2px; }
+.mini .placed > span { inset: 4px; font-size: var(--text-s); }
+.mini .stamps { gap: 8px; }
+.toggle { min-height: 40px; padding: 0 14px; border: 1.2px dashed var(--dash); border-radius: var(--r-paper); background: transparent; color: var(--muted); font: var(--text-m) var(--ui); }
+.toggle[aria-pressed="true"] { border: 1px solid rgba(201,168,106,.75); background: var(--stamp-ground); color: var(--gold); box-shadow: 0 0 0 4px var(--stamp-paper), 0 0 0 5px var(--gold-ring); }
+.on-paper .toggle { border-color: var(--dash-paper); color: var(--card-paper-muted); }
+.on-paper .toggle[aria-pressed="true"] { border-color: rgba(201,168,106,.75); color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- the library ---------- */
+#lib { position: fixed; top: 0; right: 0; bottom: calc(var(--bar-h) + var(--safe-b)); left: 0; overflow-y: auto; padding: calc(64px + var(--safe-t)) 64px 40px; transition: left var(--move) var(--ease), right var(--move) var(--ease); }
+body.cat-open.wide #lib { left: var(--drawer-w); }
+body.opt-open.wide #lib { right: var(--drawer-w); }
+.brand { font: 400 26px var(--serif); letter-spacing: .32em; color: var(--gold); margin: 0; }
+.whose { font: var(--text-m) var(--serif); color: var(--muted); margin: 8px 0 0; }
+.pickup { margin-top: 24px; display: inline-flex; align-items: center; gap: 14px; padding: 8px 16px 8px 8px; border: 1.5px solid var(--gold); border-radius: var(--r-s); color: var(--gold); background: transparent; text-align: left; }
+.pickup:hover { color: var(--gold-hi); border-color: var(--gold-hi); }
+.pickup .thumb { position: relative; width: 30px; height: 42px; border-radius: 1px; flex: none; }
+.pickup small { display: block; font: italic var(--text-s) var(--serif); color: var(--ink-soft); margin-top: 3px; }
+.shelves { margin-top: 36px; display: flex; flex-direction: column; gap: 36px; max-width: 1200px; }
+.shelf .lab { margin: 0 0 16px 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 26px 22px; align-items: flex-end; padding: 0 0 12px; border-bottom: 3px solid var(--shelf); min-height: 60px; }
+.empty { color: var(--muted); font: italic var(--text-m) var(--serif); margin: 0 0 0 20px; }
+.book { width: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: inherit; }
+.cover { position: relative; width: 104px; height: 150px; border-radius: var(--r-paper); box-shadow: var(--sh-float); overflow: visible; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 10px; gap: 8px; transition: transform var(--move) var(--ease), box-shadow var(--move) var(--ease); }
+.book:hover .cover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0,0,0,.5); }
+.cover .motif { position: absolute; left: 0; right: 0; top: 0; opacity: .8; border-radius: var(--r-paper) var(--r-paper) 0 0; }
+.cover .ctitle { position: relative; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.cover .cauthor { position: absolute; left: 6px; right: 6px; bottom: 10px; font: 700 8px/1 'Josefin Sans', sans-serif; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+.cover .tag { position: absolute; top: 6px; right: -4px; background: var(--gold); color: var(--stamp-ground); font: 600 10px var(--ui); letter-spacing: .1em; padding: 2px 6px; border-radius: 1px; }
+.cover .ribbon { position: absolute; top: -6px; left: 14px; }
+.book .when { font: var(--text-xs) var(--serif); color: var(--muted); }
+.addplace { width: 104px; height: 150px; border: 1.2px dashed var(--dash); border-radius: var(--r-paper); background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: var(--text-xs) var(--serif); padding: 8px; }
+.addplace:hover { color: var(--gold); }
+
+/* ---------- drawers ---------- */
+.drawer { position: fixed; top: 0; bottom: calc(var(--bar-h) + var(--safe-b)); width: var(--drawer-w); background: var(--drawer); z-index: 20; overflow-y: auto; padding: calc(26px + var(--safe-t)) 22px 24px; display: flex; flex-direction: column; gap: 16px; transition: transform var(--move) var(--ease); }
+.drawer.left { left: 0; box-shadow: inset -1px 0 0 var(--gold-line); transform: translateX(-100%); }
+.drawer.right { right: 0; box-shadow: inset 1px 0 0 var(--gold-line); transform: translateX(100%); }
+body.cat-open .drawer.left, body.opt-open .drawer.right { transform: none; }
+body:not(.wide) .drawer { width: 100%; }
+.dhead { display: flex; align-items: center; justify-content: space-between; }
+.dtitle { font: 400 15px var(--serif); color: var(--gold); }
+.x { width: 44px; height: 44px; margin: -7px -7px -7px 0; border: 0; background: transparent; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; }
+.x span { width: 30px; height: 30px; border: 1.5px solid var(--handle); border-radius: var(--r-s); display: flex; align-items: center; justify-content: center; }
+.x:hover span { border-color: var(--gold); color: var(--gold); }
+.ib { width: 30px; height: 30px; margin-left: auto; margin-right: 8px; border: 1.5px solid var(--handle); border-radius: 50%; background: transparent; color: var(--ink-soft); font: italic 600 14px/1 var(--serif); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.ib:hover, .ib[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+.ib.small { width: 22px; height: 22px; font-size: 12px; margin: 0 0 0 8px; }
+.inote { background: var(--card); color: var(--ink); border-right: 1px solid var(--gold-line); border-radius: var(--r-xs); box-shadow: var(--sh-card); padding: 10px 14px; margin: 12px 0 4px; font: 14px/1.5 var(--serif); }
+.inote p { margin: 0 0 6px; } .inote p:last-child { margin: 0; }
+.cards { display: flex; flex-direction: column; }
+.icard { text-align: left; width: 100%; border: 0; background: var(--card); color: var(--ink); border-radius: var(--r-xs); padding: 12px 14px 14px; box-shadow: var(--sh-card); }
+.icard + .icard { margin-top: -4px; }
+.icard .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.icard .nm { font: 600 var(--text-l) var(--ui); }
+.icard .fact { font-size: var(--text-s); color: var(--muted); }
+.icard .fact.new { color: var(--gold); }
+.icard .rule { display: block; height: 1px; margin-top: 10px; background: rgba(154,150,142,.35); }
+.icard[aria-current="true"] { box-shadow: 0 0 0 1px var(--gold-ring), var(--sh-card); }
+.icard[aria-current="true"] .nm { color: var(--gold); }
+.icard[aria-current="true"] .rule { background: var(--gold); }
+.libcard { background: var(--card-paper); color: var(--card-paper-ink); border-radius: var(--r-paper); padding: 14px 16px; box-shadow: var(--sh-float); display: flex; flex-direction: column; gap: 8px; }
+.libcard .head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--gold-dark); padding-bottom: 6px; }
+.libcard .head b { font: 700 var(--text-s) var(--serif); letter-spacing: .12em; text-transform: uppercase; }
+.libcard .head i { font: italic var(--text-s) var(--serif); color: var(--card-paper-muted); }
+.libcard .list { display: grid; grid-template-columns: 1fr auto; row-gap: 5px; font-size: var(--text-s); border-bottom: 1px solid var(--rule-blue); padding-bottom: 6px; }
+.libcard .list span:nth-child(2n) { color: var(--card-paper-muted); }
+.libcard .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.libcard .rub { min-height: 32px; font-size: var(--text-s); padding: 0 8px; }
+.libcard .key { font: italic var(--text-s) var(--serif); color: var(--card-paper-muted); }
+.libcard .qr { display: flex; gap: 12px; align-items: center; font-size: var(--text-m); }
+.libcard .qr svg, .libcard .qr img { background: #fff; flex: none; width: 128px; height: 128px; }
+.homescreen { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: var(--text-m); color: var(--ink-soft); }
+.homescreen b { color: var(--gold); font-weight: 600; }
+.homescreen .steps { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.homescreen .steps span { display: inline-flex; align-items: center; gap: 6px; }
+.optgroup { display: flex; flex-direction: column; gap: 10px; }
+.optrow { display: flex; flex-direction: column; gap: 6px; }
+.optrow .name { font: var(--text-s) var(--ui); color: var(--ink-soft); }
+.field { width: 100%; height: 38px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-s); color: var(--ink); padding: 0 12px; font: var(--text-l) var(--ui); caret-color: var(--gold); }
+.field:focus { border-color: var(--gold); outline: 0; }
+.hint { font: var(--text-s)/1.6 var(--ui); color: var(--muted); }
+details.how summary { cursor: pointer; color: var(--gold); font-size: var(--text-m); }
+details.how p { margin: 8px 0 0; font-size: var(--text-m); color: var(--muted); line-height: 1.55; }
+
+/* ---------- the bottom bar ---------- */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--bar-h) + var(--safe-b)); padding: 0 14px var(--safe-b); background: var(--bar); box-shadow: inset 0 1px 0 rgba(201,168,106,.2); display: flex; align-items: center; justify-content: space-between; gap: 10px; z-index: 30; }
+.bar .corner { height: 44px; min-width: 44px; display: flex; align-items: center; gap: 8px; background: transparent; border: 0; color: var(--muted); font: var(--text-m) var(--serif); padding: 0 4px; }
+.bar .corner[aria-expanded="true"], .bar .corner:hover { color: var(--gold); }
+.bar .label { font: 600 var(--text-s) var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--ink); background: none; border: 0; text-align: center; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.bar .label small { display: block; font: 400 var(--text-xs) var(--ui); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body:not(.wide) .bar .corner .word { display: none; }
+
+/* ---------- the book's card ---------- */
+.cardwrap { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: calc(56px + var(--safe-t)) 12px calc(var(--bar-h) + 24px); }
+.bookcard { width: min(640px, 100%); background: var(--card); border-radius: var(--r-xs); box-shadow: var(--sh-card), var(--sh-float); display: flex; flex-direction: column; }
+.bookcard .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 24px 0; flex-wrap: wrap; }
+.bookcard .title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.bookcard .title b { font: 400 17px var(--serif); color: var(--gold); }
+.bookcard .title i { font: italic var(--text-m) var(--serif); color: var(--muted); }
+.bookcard .rule { height: 1px; background: var(--gold); margin: 0 24px; }
+.bookcard .body { padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 16px; }
+.bookcard .ask { font: italic var(--text-l)/1.55 var(--serif); color: var(--ink); margin: 0; white-space: pre-wrap; }
+.choice { display: flex; align-items: center; gap: 20px; }
+.choice .lab { width: 58px; flex: none; }
+.bookcard .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bookcard .more { display: flex; gap: 4px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bookcard .top, .bookcard .body { padding-left: 16px; padding-right: 16px; }
+  .bookcard .rule { margin: 0 16px; }
+  .choice { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .choice .spot, .choice .placed { width: 96px; height: 80px; }
+}
+
+/* ---------- the reading room ---------- */
+#room { position: fixed; top: 0; left: 0; right: 0; bottom: calc(var(--bar-h) + var(--safe-b)); z-index: 35; background: var(--bg); display: flex; flex-direction: column; }
+#room[hidden] { display: none; }
+.rtab { align-self: flex-start; margin: calc(8px + var(--safe-t)) 0 0 max(12px, calc(50% - var(--spread) / 2)); height: 34px; padding: 0 16px; display: flex; align-items: center; gap: 10px; background: var(--card); border: 0; border-radius: var(--r-s) var(--r-s) 0 0; color: var(--gold); font: var(--text-l) var(--serif); max-width: calc(100% - 24px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rtab small { font: var(--text-s) var(--ui); color: var(--muted); }
+#view { flex: 1; position: relative; overflow: hidden; }
+#view.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.spread { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; box-shadow: var(--sh-page); }
+.scroll .spread { position: static; transform: none; flex-direction: column; align-items: center; gap: 18px; box-shadow: none; padding: 0 0 40px; }
+.page { position: relative; background: var(--pg); color: var(--pg-ink); overflow: hidden; flex: none; }
+.scroll .page { box-shadow: var(--sh-page); }
+.page .pc { position: absolute; overflow: hidden; }
+.page .folio { position: absolute; left: 0; right: 0; text-align: center; font: var(--text-s) var(--ui); color: var(--pg-muted); }
+.page .run { position: absolute; left: 0; right: 0; text-align: center; font: var(--text-xs) var(--ui); letter-spacing: .2em; color: var(--pg-muted); text-transform: uppercase; }
+.turnbtn { position: absolute; top: 0; bottom: 0; width: 56px; border: 0; background: transparent; color: var(--handle); font: 28px Georgia, serif; z-index: 2; }
+.turnbtn:hover { color: var(--gold); }
+.turnbtn.prev { left: 0; } .turnbtn.next { right: 0; }
+body:not(.wide) .turnbtn { display: none; }
+.ribbon-btn { position: absolute; width: 36px; height: 52px; padding: 0; border: 0; background: transparent; display: flex; justify-content: center; z-index: 3; }
+.ribbon-btn path { transition: fill var(--fade), stroke var(--fade); }
+.ribbon-btn:hover path.empty { stroke: var(--gold-dark); }
+/* the text on the page: Book (the chosen font, justified) or Manuscript (Times, double-spaced) */
+.pc { font-family: var(--pg-font); font-size: var(--pg-size); line-height: var(--pg-lh); hyphens: auto; -webkit-hyphens: auto; }
+.pc > * { margin: 0; }
+.pc p { text-indent: 1.5em; text-align: var(--pg-align); }
+.pc p.split { text-align-last: var(--pg-last); }
+.pc p.cont, .pc p.flush, .pc p.byline, .pc p.label, .pc p.end, .pc h1 + p, .pc h2 + p, .pc hr + p, .pc .first { text-indent: 0; }
+.pc p.byline, .pc p.label, .pc p.end { text-align: center; color: var(--pg-muted); margin: .4em 0; }
+.pc p.verse { padding-left: 1.5em; text-indent: -1.5em; text-align: left; }
+.pc p.stanza { height: 1em; }
+.pc h1 { font-size: 1.6em; line-height: 1.2; text-align: center; margin: .4em 0 1.2em; font-weight: 400; }
+.pc h2 { font-size: 1.2em; text-align: center; margin: 1.6em 0 .8em; font-weight: 400; }
+.pc hr { border: 0; text-align: center; margin: 1em 0; } .pc hr::after { content: '*  *  *'; color: var(--pg-muted); }
+.pc mark.hl { background: var(--mark); color: inherit; border-radius: 1px; cursor: pointer; }
+.pc .nmark { display: inline-flex; vertical-align: .15em; width: 18px; height: 18px; margin-left: 2px; padding: 0; border: 0; background: transparent; text-indent: 0; }
+.ms .pc { --pg-font: Tinos, 'Times New Roman', Times, serif; }
+.ms .pc p { text-indent: 2.5em; text-align: left; }
+.ms .pc p.split { text-align-last: auto; }
+.ms .pc p.cont, .ms .pc p.flush, .ms .pc h1 + p, .ms .pc h2 + p, .ms .pc hr + p { text-indent: 0; }
+.ms .pc p.byline, .ms .pc p.label, .ms .pc p.end { text-indent: 0; text-align: center; }
+.ms .pc h1, .ms .pc h2 { font-size: 1em; text-transform: uppercase; }
+.endpage .pc { display: flex; flex-direction: column; justify-content: center; }
+/* the selection's stamps, and a note */
+.selbar { position: fixed; z-index: 60; display: flex; gap: 8px; padding: 6px; background: var(--card-back); border-radius: var(--r-xs); box-shadow: var(--sh-float); }
+.selbar[hidden], .notecard[hidden] { display: none; }
+.notecard { position: fixed; z-index: 61; width: 280px; background: var(--card); color: var(--ink); border-radius: var(--r-xs); box-shadow: var(--sh-float); padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 8px; }
+.notecard.editing { box-shadow: 0 0 0 1px var(--gold), var(--sh-float); }
+.notecard .q { font: italic var(--text-s) var(--serif); color: var(--muted); border-bottom: 1px solid var(--gold); padding-bottom: 6px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.notecard textarea { width: 100%; min-height: 72px; resize: vertical; background: transparent; border: 0; outline: 0; color: var(--ink); caret-color: var(--gold); font: var(--text-l)/1.5 var(--ui); padding: 0; }
+.notecard .text { font: var(--text-l)/1.5 var(--ui); white-space: pre-wrap; }
+.notecard .acts { display: flex; justify-content: flex-end; gap: 4px; }
+.notecard.sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; border-radius: var(--r-s) var(--r-s) 0 0; padding: 12px 20px calc(16px + var(--safe-b)); min-height: 240px; }
+.notecard.sheet::before { content: ''; align-self: center; width: 22px; height: 4px; border-radius: 1px; background: var(--handle); }
+/* the note card at the end */
+.endcard { background: var(--card-paper); color: var(--card-paper-ink); border-radius: var(--r-paper); box-shadow: 0 0 0 1px rgba(94,87,76,.25); padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 14px; position: relative; font-family: var(--ui); text-align: left; line-height: 1.5; font-size: var(--text-l); }
+.endcard .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--gold-dark); padding-bottom: 8px; flex-wrap: wrap; }
+.endcard .head b { font: 400 17px var(--serif); }
+.endcard .head span { font-size: var(--text-s); color: var(--card-paper-muted); }
+.endcard textarea { display: block; width: 100%; height: 136px; resize: none; border: 0; outline: 0; padding: 0; background: repeating-linear-gradient(transparent 0 33px, var(--rule-blue) 33px 34px); color: var(--paper-ink); caret-color: var(--gold-dark); font: 16px/34px var(--serif); }
+.endcard .acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.endcard .files { font-size: var(--text-m); color: var(--card-paper-muted); display: flex; flex-direction: column; gap: 2px; }
+.endcard .sent { position: absolute; right: 18px; top: -16px; background: var(--card-paper); transform: rotate(-7deg); border: 2px solid var(--gold-dark); color: var(--gold-dark); border-radius: var(--r-s); padding: 6px 14px; font: 700 15px/1.3 var(--serif); letter-spacing: .14em; text-align: center; pointer-events: none; }
+.endcard .sent small { display: block; font: 600 var(--text-xs) var(--ui); letter-spacing: .2em; }
+.endcard .orphans { font-size: var(--text-m); color: var(--card-paper-muted); }
+.endcard .orphans q { font-style: italic; }
+/* paper cards over the shelf: welcome, share, join */
+.paperwrap { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: calc(110px + var(--safe-t)) 12px calc(var(--bar-h) + 24px); }
+.papercard { width: min(560px, 100%); background: var(--card-paper); color: var(--card-paper-ink); border-radius: var(--r-paper); box-shadow: var(--sh-float); padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.55; }
+.papercard .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--gold-dark); padding-bottom: 8px; flex-wrap: wrap; }
+.papercard .head b { font: 400 19px var(--serif); }
+.papercard .head i { font: italic var(--text-m) var(--serif); color: var(--card-paper-muted); }
+.papercard .step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: baseline; }
+.papercard .step b.n { font: 700 15px var(--serif); color: var(--gold-dark); }
+.papercard .small { font-size: var(--text-m); color: var(--card-paper-muted); border-top: 1px solid var(--rule-blue); padding-top: 10px; }
+.papercard .field { background: transparent; border: 0; border-bottom: 1px solid var(--rule-blue); border-radius: 0; color: var(--paper-ink); caret-color: var(--gold-dark); padding: 0; }
+.papercard textarea.field { height: 68px; resize: none; padding-top: 6px; line-height: 1.5; }
+.papercard .field:focus { border-color: var(--gold-dark); }
+.papercard .drop { border: 1.2px dashed var(--dash-paper); border-radius: var(--r-paper); padding: 18px; text-align: center; cursor: pointer; color: var(--card-paper-muted); }
+.papercard .drop.has { border-style: solid; border-color: var(--gold-dark); color: var(--paper-ink); }
+.toast { position: fixed; left: 50%; bottom: calc(var(--bar-h) + var(--safe-b) + 12px); transform: translateX(-50%); z-index: 80; background: var(--card); color: var(--ink); border-radius: var(--r-xs); padding: 10px 16px; max-width: 90vw; box-shadow: var(--sh-float); font-size: var(--text-l); }
+.toast.bad { box-shadow: 0 0 0 1px #b4574a, var(--sh-float); }
+.toast[hidden] { display: none; }
+.toast .undo { background: none; border: 0; color: var(--gold); font-weight: 600; padding: 0 0 0 8px; }
+.offline { position: fixed; top: calc(8px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 70; width: min(640px, 94vw); background: #3a2f1c; border-radius: var(--r-xs); padding: 10px 14px; font-size: var(--text-m); box-shadow: var(--sh-float); }
+.offline[hidden] { display: none; }
+@media (max-width: 700px) { #lib { padding: calc(40px + var(--safe-t)) 18px 32px; } .row { gap: 22px 16px; } .brand { font-size: 22px; } }
+</style>
+</head>
+<body class="less">
+<main id="lib" aria-live="polite">
+  <h1 class="brand" id="brand">READERGATHER</h1>
+  <p class="whose" id="whose"></p>
+  <div id="pickup"></div>
+  <div class="shelves" id="shelves"><p class="empty">Opening your library…</p></div>
+</main>
+
+<aside class="drawer left" id="cat" aria-label="Card Catalog" aria-hidden="true"></aside>
+<aside class="drawer right" id="opts" aria-label="Stamp Options" aria-hidden="true"></aside>
+
+<nav class="bar" id="bar">
+  <button class="corner" id="catbtn" aria-expanded="false" aria-controls="cat" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M3 11h18M10 15h4M7 7V5h10v2"/></svg><span class="word">Card Catalog</span></button>
+  <button class="label" id="barlabel" type="button"></button>
+  <button class="corner" id="optbtn" aria-expanded="false" aria-controls="opts" type="button"><span class="word">Stamp Options</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></button>
+</nav>
+
+<section id="room" hidden aria-label="Reading room">
+  <button class="rtab" id="rtab" type="button"></button>
+  <div id="view"></div>
+</section>
+
+<div class="selbar" id="selbar" hidden>
+  <button class="rub" id="sel-hl" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h6M14 4l6 6-8 8H8v-4z"/></svg>Highlight</button>
+  <button class="rub" id="sel-note" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h5"/></svg>Note</button>
+</div>
+<div class="notecard" id="notecard" hidden role="dialog" aria-label="Your note"></div>
+<div class="offline" id="offline" role="status" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+// QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT license (https://github.com/kazuhikoarase/qrcode-generator). 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.
+var qrcode = function() {
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+    var _this = {};
+    var makeImpl = function(test, maskPattern) {
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+      mapData(_dataCache, maskPattern);
+    };
+    var setupPositionProbePattern = function(row, col) {
+      for (var r = -1; r <= 7; r += 1) {
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+        for (var c = -1; c <= 7; c += 1) {
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+    var getBestMaskPattern = function() {
+      var minLostPoint = 0;
+      var pattern = 0;
+      for (var i = 0; i < 8; i += 1) {
+        makeImpl(true, i);
+        var lostPoint = QRUtil.getLostPoint(_this);
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+      return pattern;
+    };
+    var setupTimingPattern = function() {
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+    var setupPositionAdjustPattern = function() {
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+      for (var i = 0; i < pos.length; i += 1) {
+        for (var j = 0; j < pos.length; j += 1) {
+          var row = pos[i];
+          var col = pos[j];
+          if (_modules[row][col] != null) {
+            continue;
+          }
+          for (var r = -2; r <= 2; r += 1) {
+            for (var c = -2; c <= 2; c += 1) {
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+    var setupTypeNumber = function(test) {
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+    var setupTypeInfo = function(test, maskPattern) {
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+    var mapData = function(data, maskPattern) {
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+        if (col == 6) col -= 1;
+        while (true) {
+          for (var c = 0; c < 2; c += 1) {
+            if (_modules[row][col - c] == null) {
+              var dark = false;
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+              var mask = maskFunc(row, col - c);
+              if (mask) {
+                dark = !dark;
+              }
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+          row += inc;
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+    var createBytes = function(buffer, rsBlocks) {
+      var offset = 0;
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+        dcdata[r] = new Array(dcCount);
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+      var data = new Array(totalCodeCount);
+      var index = 0;
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+      return data;
+    };
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+      var buffer = qrBitBuffer();
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+      while (true) {
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+      return createBytes(buffer, rsBlocks);
+    };
+    _this.addData = function(data, mode) {
+      mode = mode || 'Byte';
+      var newData = null;
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+        _typeNumber = typeNumber;
+      }
+      makeImpl(false, getBestMaskPattern() );
+    };
+    _this.createTableTag = function(cellSize, margin) {
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+      var qrHtml = '';
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+        qrHtml += '<tr>';
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+        qrHtml += '</tr>';
+      }
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+      return qrHtml;
+    };
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        opts = arguments[0];
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+      return qrSvg;
+    };
+    _this.createDataURL = function(cellSize, margin) {
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+    _this.createImgTag = function(cellSize, margin, alt) {
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+      return img;
+    };
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+      var y, x, r1, r2, p;
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+        ascii += '\n';
+      }
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+      return ascii.substring(0, ascii.length-1);
+    };
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+      var y, x, r, p;
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+          line += p ? white : black;
+        }
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+      return ascii.substring(0, ascii.length-1);
+    };
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+    return _this;
+  };
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+    var unicodeMap = function() {
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+      return unicodeMap;
+    }();
+    var unknownChar = '?'.charCodeAt(0);
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              bytes.push(b);
+            } else {
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+  var QRUtil = function() {
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+    var _this = {};
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+    _this.getMaskFunction = function(maskPattern) {
+      switch (maskPattern) {
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+    _this.getLengthInBits = function(mode, type) {
+      if (1 <= type && type < 10) {
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+      } else if (type < 27) {
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+      } else if (type < 41) {
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+      } else {
+        throw 'type:' + type;
+      }
+    };
+    _this.getLostPoint = function(qrcode) {
+      var moduleCount = qrcode.getModuleCount();
+      var lostPoint = 0;
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+          for (var r = -1; r <= 1; r += 1) {
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+            for (var c = -1; c <= 1; c += 1) {
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+              if (r == 0 && c == 0) {
+                continue;
+              }
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+      var darkCount = 0;
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+      return lostPoint;
+    };
+    return _this;
+  }();
+  var QRMath = function() {
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+    var _this = {};
+    _this.glog = function(n) {
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+      return LOG_TABLE[n];
+    };
+    _this.gexp = function(n) {
+      while (n < 0) {
+        n += 255;
+      }
+      while (n >= 256) {
+        n -= 255;
+      }
+      return EXP_TABLE[n];
+    };
+    return _this;
+  }();
+  function qrPolynomial(num, shift) {
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+    var _this = {};
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+    _this.getLength = function() {
+      return _num.length;
+    };
+    _this.multiply = function(e) {
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+      return qrPolynomial(num, 0);
+    };
+    _this.mod = function(e) {
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+      return qrPolynomial(num, 0).mod(e);
+    };
+    return _this;
+  };
+  var QRRSBlock = function() {
+    var RS_BLOCK_TABLE = [
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+    var _this = {};
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+      var length = rsBlock.length / 3;
+      var list = [];
+      for (var i = 0; i < length; i += 1) {
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+      return list;
+    };
+    return _this;
+  }();
+  var qrBitBuffer = function() {
+    var _buffer = [];
+    var _length = 0;
+    var _this = {};
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+    _this.putBit = function(bit) {
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+      _length += 1;
+    };
+    return _this;
+  };
+  var qrNumber = function(data) {
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+    var _this = {};
+    _this.getMode = function() {
+      return _mode;
+    };
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+    _this.write = function(buffer) {
+      var data = _data;
+      var i = 0;
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+    return _this;
+  };
+  var qrAlphaNum = function(data) {
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+    var _this = {};
+    _this.getMode = function() {
+      return _mode;
+    };
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+    _this.write = function(buffer) {
+      var s = _data;
+      var i = 0;
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+    var getCode = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+    return _this;
+  };
+  var qr8BitByte = function(data) {
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+    var _this = {};
+    _this.getMode = function() {
+      return _mode;
+    };
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+    return _this;
+  };
+  var qrKanji = function(data) {
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+    var _bytes = stringToBytes(data);
+    var _this = {};
+    _this.getMode = function() {
+      return _mode;
+    };
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+    _this.write = function(buffer) {
+      var data = _bytes;
+      var i = 0;
+      while (i + 1 < data.length) {
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+        buffer.put(c, 13);
+        i += 2;
+      }
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+    return _this;
+  };
+  var byteArrayOutputStream = function() {
+    var _bytes = [];
+    var _this = {};
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+    return _this;
+  };
+  var base64EncodeOutputStream = function() {
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+    var _this = {};
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+    var encode = function(n) {
+      if (n < 0) {
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+    _this.writeByte = function(n) {
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+    _this.flush = function() {
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+      if (_length % 3 != 0) {
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+    _this.toString = function() {
+      return _base64;
+    };
+    return _this;
+  };
+  var base64DecodeInputStream = function(str) {
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+    var _this = {};
+    _this.read = function() {
+      while (_buflen < 8) {
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+        var c = _str.charAt(_pos);
+        _pos += 1;
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          continue;
+        }
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+    return _this;
+  };
+  var gifImage = function(width, height) {
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+    var _this = {};
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+    _this.write = function(out) {
+      out.writeString('GIF87a');
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+      out.writeByte(lzwMinCodeSize);
+      var offset = 0;
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+      out.writeString(';');
+    };
+    var bitOutputStream = function(out) {
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+      var _this = {};
+      _this.write = function(data, length) {
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+      return _this;
+    };
+    var getLZWRaster = function(lzwMinCodeSize) {
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+      var table = lzwTable();
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+      bitOut.write(clearCode, bitLength);
+      var dataIndex = 0;
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+      while (dataIndex < _data.length) {
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+        if (table.contains(s + c) ) {
+          s = s + c;
+        } else {
+          bitOut.write(table.indexOf(s), bitLength);
+          if (table.size() < 0xfff) {
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+            table.add(s + c);
+          }
+          s = c;
+        }
+      }
+      bitOut.write(table.indexOf(s), bitLength);
+      bitOut.write(endCode, bitLength);
+      bitOut.flush();
+      return byteOut.toByteArray();
+    };
+    var lzwTable = function() {
+      var _map = {};
+      var _size = 0;
+      var _this = {};
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+      _this.size = function() {
+        return _size;
+      };
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+      return _this;
+    };
+    return _this;
+  };
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+    var b = byteArrayOutputStream();
+    gif.write(b);
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+    return 'data:image/gif;base64,' + base64;
+  };
+  return qrcode;
+}();
+!function() {
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        else {
+          i++;
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+}();
+</script>
+<script>
+(function () {
+  'use strict';
+  var BOOT = /*WG_BOOT*/null;
+  var PAGE = 'https://helpcomputr.github.io/readergather/';
+  var MAX = 40 * 1024 * 1024, MOVE = 250;
+
+  // ---------- small helpers (titles, notes and writing are text, never HTML) ----------
+  /** 0.87 (pdpdw): an "i": a tap shows (or hides) a short note just under the thing it explains */
+  function infoBtn(label, lines, small) {
+    var note = el('div', { class: 'inote', hidden: '' }, lines.map(function (t) { return el('p', { text: t }); }));
+    var b = el('button', { type: 'button', class: 'ib' + (small ? ' small' : ''), 'aria-label': label, 'aria-expanded': 'false', onclick: function () { var on = note.hasAttribute('hidden'); if (on) note.removeAttribute('hidden'); else note.setAttribute('hidden', ''); b.setAttribute('aria-expanded', String(on)); } }, ['i']);
+    return { btn: b, note: note };
+  }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) {
+      var v = attrs[k];
+      if (k === 'text') e.textContent = v;
+      else if (k === 'class') e.className = v;
+      else if (k === 'style') e.setAttribute('style', v);
+      else if (k.slice(0, 2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2), v);
+      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c !== null && c !== undefined && c !== false) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function svg(d, cls, size) {
+    var s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', cls || 'ic'); s.setAttribute('aria-hidden', 'true');
+    if (size) { s.setAttribute('width', size); s.setAttribute('height', size); }
+    d.split('|').forEach(function (p) { var e = document.createElementNS(SVGNS, 'path'); e.setAttribute('d', p); s.appendChild(e); });
+    return s;
+  }
+  var I = {
+    here: 'M4 5h7a2 2 0 012 2v12a2 2 0 00-2-2H4z|M20 5h-7a2 2 0 00-2 2v12a2 2 0 012-2h7z',
+    pdf: 'M7 3h7l4 4v14H7z|M14 3v4h4|M10 13h5M10 17h5',
+    word: 'M7 3h7l4 4v14H7z|M14 3v4h4|M9.5 12l1.5 6 1.5-4 1.5 4 1.5-6',
+    book: 'M6 4h11a1 1 0 011 1v15H7a2 2 0 01-2-2V5a1 1 0 011-1z|M5 18a2 2 0 012-2h11',
+    ms: 'M6 3h12v18H6z|M9 8h6M9 11h6M9 14h6M9 17h4',
+    turn: 'M3 5h8v14H3z|M13 5h8v14h-8z',
+    scroll: 'M7 2h10v8H7z|M7 14h10v8H7z|M12 10v4',
+    arrow: 'M5 12h14|M13 6l6 6-6 6',
+    plus: 'M12 5v14|M5 12h14',
+    x: 'M6 6l12 12|M18 6L6 18',
+    clip: 'M8 12l6-6a3 3 0 014 4l-8 8a5 5 0 01-7-7l7-7',
+    send: 'M4 12l16-8-6 16-2-7z',
+    share: 'M12 3v12|M8 7l4-4 4 4|M5 12v8h14v-8',
+    homeadd: 'M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z|M12 8v8M8 12h8',
+    back: 'M19 12H5|M11 6l-6 6 6 6'
+  };
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private browsing: fine */ } return null; }
+  function storeJ(k, v, skip) { if (v === undefined) { try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } } store(k, JSON.stringify(v, skip ? function (key, x) { return skip.indexOf(key) >= 0 ? undefined : x; } : undefined)); return null; }
+  // 0.86 (q85-pin): updates to this page reach every reader at once, except one that would break feedback they have
+  // made. Highlights and notes kept on this device carry the format they were written in (rg-mf). A page that can't
+  // read that format opens the copy of the page that wrote it (kept at v<format>/ beside this one), so their marks keep
+  // their words; once they have sent their note, the next visit is on the newest page. Today every format is read here.
+  var MARKS_FORMAT = 1, READS_FORMATS = [1];
+  (function pinIfNeeded() {
+    var f = Number(store('rg-mf') || MARKS_FORMAT);
+    if (READS_FORMATS.indexOf(f) >= 0) return;
+    var has = false; try { for (var i = 0; i < localStorage.length; i++) if (/^rg-m-/.test(localStorage.key(i) || '')) { has = true; break; } } catch (e) { /* */ }
+    if (!has) { store('rg-mf', String(MARKS_FORMAT)); return; }
+    // only the shared page keeps older copies (a page served by the writer's own Google script is always its newest)
+    if (/\.github\.io$/.test(location.host) && !/\/v\d+\/$/.test(location.pathname)) location.replace(location.pathname.replace(/[^/]*$/, '') + 'v' + f + '/' + location.search + location.hash);
+  })();
+  var toastTimer = 0;
+  function toast(msg, bad, undo) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.hidden = false; t.className = 'toast' + (bad ? ' bad' : '');
+    if (undo) { t.appendChild(document.createTextNode(' ')); t.appendChild(el('button', { type: 'button', class: 'undo', onclick: function () { t.hidden = true; undo(); } }, ['Undo'])); }
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, bad ? 7000 : undo ? 8000 : 3500);
+  }
+  function day(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function same(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+  function safeName(t) { return String(t || 'Untitled').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) || 'Untitled'; }
+  function unb64url(t) { var s = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
+  function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+  function b64url(bytes) { return b64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64(t) { var s = atob(t), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
+  function readFile(file) { return new Promise(function (ok, bad) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(',')[1] || ''); }; r.onerror = function () { bad(new Error('Could not read that file.')); }; r.readAsDataURL(file); }); }
+  function randomKey() { return b64url(crypto.getRandomValues(new Uint8Array(16))); }
+  var isTouch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+
+  // ---------- locking: each room's key is only in the link; what is read and sent is opened and locked here ----------
+  var MAGIC = [87, 71, 69, 49], keys = {};
+  function cryptoKey(raw) {
+    if (!raw || !window.crypto || !crypto.subtle) return Promise.resolve(null);
+    if (!keys[raw]) keys[raw] = crypto.subtle.importKey('raw', unb64url(raw), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return keys[raw];
+  }
+  function isLocked(t) { return typeof t === 'string' && /^wge1:[A-Za-z0-9_-]{20,}$/.test(t); }
+  function lockedBytes(b) { return b.length > 16 && MAGIC.every(function (m, i) { return b[i] === m; }); }
+  /** 0.87: a room can have more than one key (its current one first, then older ones): try each in turn */
+  function locksOf(r) { return [r.lock].concat(r.olds || []).filter(Boolean); }
+  function eachKey(list, f) { list = Array.isArray(list) ? list : [list]; var i = 0;
+    var next = function (e) { if (i >= list.length) return Promise.reject(e || new Error('This is locked. Ask the writer for your new link.')); return Promise.resolve().then(function () { return f(list[i++]); }).catch(next); };
+    return list.length > 1 ? next() : f(list[0]); }
+  function unlockText(raw, t) { return eachKey(raw, function (k) { return unlockText1(k, t).then(function (x) { if (x === null && Array.isArray(raw) && raw.length > 1) throw new Error('wrong key'); return x; }); }).catch(function () { return null; }); }
+  function unlockBytes(raw, b) { return eachKey(raw, function (k) { return unlockBytes1(k, b); }); }
+  function unlockText1(raw, t) {
+    if (!isLocked(t)) return Promise.resolve(t);
+    return cryptoKey(raw).then(function (k) {
+      if (!k) return null;
+      var r = unb64url(t.slice(5));
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: r.slice(0, 12) }, k, r.slice(12)).then(function (b) { return new TextDecoder().decode(b); });
+    }).catch(function () { return null; });
+  }
+  function unlockBytes1(raw, b) {
+    if (!lockedBytes(b)) return Promise.resolve(b);
+    return cryptoKey(raw).then(function (k) {
+      if (!k) throw new Error('This is locked. Ask the writer for your new link.');
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(4, 16) }, k, b.slice(16)).then(function (x) { return new Uint8Array(x); });
+    });
+  }
+  function lockBytes(raw, b) {
+    return cryptoKey(raw).then(function (k) {
+      if (!k) return b;
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, b).then(function (ct) { var o = new Uint8Array(16 + ct.byteLength); o.set(MAGIC, 0); o.set(iv, 4); o.set(new Uint8Array(ct), 16); return o; });
+    });
+  }
+  function lockText(raw, t) {
+    if (!t || !raw) return Promise.resolve(t);
+    return lockBytes(raw, new TextEncoder().encode(t)).then(function (b) { return 'wge1:' + b64url(b.subarray(4)); });
+  }
+
+  // ---------- the library: every writer's shelf and group this browser has opened, kept here only ----------
+  var LIBKEY = 'rg-library';
+  var LIB = storeJ(LIBKEY) || { v: 1, rooms: [], groups: [], me: '', last: null, seen: {}, picked: null };
+  function saveLib() { storeJ(LIBKEY, LIB, ['fresh', 'error']); writeHash(); }
+  function roomId(endpoint, key) { return 'r' + hash(endpoint + '|' + key).toString(36); }
+  function addRoom(endpoint, key, lock, gas) {
+    var id = gas ? 'gas' + hash(key).toString(36) : roomId(endpoint, key);
+    // the same reader key is the same room, also after the writer's home moved (the id keeps the first address)
+    var r = LIB.rooms.filter(function (x) { return x.id === id || (x.key === key && !!x.gas === !!gas); })[0];
+    if (!r) { r = { id: id, endpoint: endpoint, key: key, lock: lock || '', gas: !!gas, added: new Date().toISOString() }; LIB.rooms.push(r); r.fresh = true; }
+    // 0.87: a link always brings the key that opens what's on the shelf now; the older key is kept for what came before
+    else if (lock && r.lock !== lock) { if (r.lock) r.olds = [r.lock].concat((r.olds || []).filter(function (x) { return x !== lock && x !== r.lock; })).slice(0, 4); r.lock = lock; }
+    return r;
+  }
+  function addGroup(starter, id, joinKey, lock) {
+    var gid = 'g' + hash(starter + '|' + id).toString(36);
+    var g = LIB.groups.filter(function (x) { return x.gid === gid; })[0];
+    if (!g) { g = { gid: gid, starter: starter, id: id, joinKey: joinKey, lock: lock, seats: {}, name: '', added: new Date().toISOString() }; LIB.groups.push(g); g.fresh = true; }
+    else { g.joinKey = joinKey; g.lock = lock || g.lock; }
+    return g;
+  }
+  /** The library card: the whole library in one link (after "#", never sent anywhere). */
+  function cardLink() {
+    var o = { v: 1, w: LIB.rooms.filter(function (r) { return !r.gas; }).map(function (r) { return [r.endpoint, r.key, r.lock || '']; }),
+      g: LIB.groups.map(function (g) { return [g.starter, g.id, g.joinKey, g.lock, g.myName || '', g.seats || {}]; }), n: LIB.me || '' };
+    return PAGE + '#lib=' + b64url(new TextEncoder().encode(JSON.stringify(o)));
+  }
+  function writeHash() {
+    if (BOOT && BOOT.gas) return;
+    try { history.replaceState(null, '', location.pathname + location.search + cardLink().slice(PAGE.length)); } catch (e) { /* fine */ }
+  }
+  /** What the link brought: a writer's shelf (#e= or #s=), a group (#g=), or a whole library card (#lib=). */
+  function readLink() {
+    if (BOOT && BOOT.key) { var hx = (location.hash.match(/[#&]x=([A-Za-z0-9_-]{43})/) || [])[1] || ''; var r0 = addRoom(BOOT.endpoint || location.href.split('#')[0], BOOT.key, BOOT.room || hx, !!BOOT.gas); return { room: r0.id }; }
+    if (location.hash.length < 2) return {};
+    var q = {};
+    location.hash.slice(1).split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+    var lock = function (x) { return /^[A-Za-z0-9_-]{43}$/.test(x || '') ? x : ''; };
+    if (q.lib) {
+      try {
+        var o = JSON.parse(new TextDecoder().decode(unb64url(q.lib)));
+        (o.w || []).forEach(function (w) { if (/^https?:\/\/[^\s#]+$/.test(w[0]) && w[1]) addRoom(w[0], w[1], lock(w[2])); });
+        (o.g || []).forEach(function (g) { if (/^https?:\/\/[^\s#]+$/.test(g[0])) { var gg = addGroup(g[0], g[1], g[2], lock(g[3])); if (g[4]) gg.myName = g[4]; Object.keys(g[5] || {}).forEach(function (k) { gg.seats[k] = g[5][k]; }); } });
+        if (o.n && !LIB.me) LIB.me = o.n;
+      } catch (e) { toast('That library card link looks broken.', true); }
+      return {};
+    }
+    if (q.g) {
+      var p = q.g.split('~');
+      if (p.length >= 4 && /^https?:\/\/[^\s#]+$/.test(p[0])) { var g1 = addGroup(p[0], p[1], p[2], lock(p[3])); return { group: g1.gid }; }
+    }
+    var ep = /^[A-Za-z0-9_-]{10,200}$/.test(q.s || '') ? 'https://script.google.com/macros/s/' + q.s + '/exec' : /^https?:\/\/[^\s#]+$/.test(q.e || '') ? q.e : '';
+    // 0.87: a new link (the writer made it; the old one stopped working): the room on this device takes the new key, so
+    // its highlights, notes and place stay with it
+    if (ep && q.k && /^[A-Za-z0-9_-]{6,80}$/.test(q.was || '')) { var old = LIB.rooms.filter(function (x) { return x.key === q.was; })[0]; if (old) { old.key = q.k; old.endpoint = ep; saveLib(); } }
+    if (ep && q.k) { var r1 = addRoom(ep, q.k, lock(q.x)); return { room: r1.id }; }
+    return {};
+  }
+
+  // ---------- talking to a room: fetch (Cloudflare, Google, your own server) or google.script.run inside Google's page ----------
+  function offlineErr() { var e = new Error('This bookshelf can’t be reached right now.'); e.offline = true; return e; }
+  function check(r) { if (!r || !r.ok) { var e = new Error((r && r.error) || 'Something went wrong.'); e.code = r && r.code; throw e; } return r; }
+  function api(at, key, action, args, hops) {
+    var req = Object.assign({ action: action, key: key }, args || {});
+    if (at.gas && window.google && google.script && google.script.run) {
+      return new Promise(function (ok, bad) { google.script.run.withSuccessHandler(function (t) { ok(JSON.parse(t)); }).withFailureHandler(bad).api(JSON.stringify(req)); }).then(check);
+    }
+    return fetch(at.endpoint, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
+      .then(function (r) { if (r.status >= 500) throw offlineErr(); return r.json(); }, function () { throw offlineErr(); })
+      .then(function (r) {
+        // the writer moved their reader pages: go there, and keep the new address (two requests at once both follow)
+        if (r && r.code === 410 && r.movedTo && /^https?:\/\//.test(r.movedTo) && (hops || 0) < 2) { if (at.endpoint !== r.movedTo) { at.endpoint = r.movedTo; saveLib(); } return api(at, key, action, args, (hops || 0) + 1); }
+        return check(r);
+      });
+  }
+  // a shelf: one room as one reader sees it (a writer's own readers, or a seat in a group)
+  function Shelf(o) { for (var k in o) this[k] = o[k]; this.pieces = []; this.me = null; this.ok = false; }
+  Shelf.prototype.call = function (action, args) { return api(this.at, this.key, action, args); };
+  /** A change: sent now, or kept on this device and sent when the room is back. */
+  Shelf.prototype.act = function (action, args) {
+    var s = this;
+    return s.call(action, args).catch(function (e) {
+      if (!e.offline) throw e;
+      return queued(s.qid).then(function (q) { q.push({ action: action, args: args }); return keep(s.qid, q); }).then(function (ok) {
+        if (!ok) throw new Error('This bookshelf can’t be reached, and this is too big to keep on this device until it’s back. Try again later.');
+        offlineOn(); return { ok: true, queued: true };
+      });
+    });
+  };
+  Shelf.prototype.load = function () {
+    var s = this;
+    return Promise.all([s.call('me'), s.call('list')]).then(function (r) {
+      s.me = r[0]; s.ok = true;
+      return Promise.all(r[1].pieces.map(function (p) { return openPiece(s, p); })).then(function (ps) { s.pieces = ps; storeJ('rg-cache-' + s.qid, { me: s.me, pieces: ps }); return s; });
+    }).catch(function (e) {
+      var kept = storeJ('rg-cache-' + s.qid);
+      if (e.offline) offlineOn();
+      if (e.offline && kept) { s.me = kept.me; s.pieces = kept.pieces; s.ok = true; return s; }
+      s.error = e; return s;
+    });
+  };
+  function openPiece(s, p) {
+    var fb = p.feedback || [];
+    return Promise.all([unlockText(locksOf(s), p.title), unlockText(locksOf(s), p.note || ''), unlockText(locksOf(s), p.ask || ''), p.myFeedback ? unlockText(locksOf(s), p.myFeedback.note || '') : ''].concat(fb.map(function (f) { return unlockText(locksOf(s), f.note || ''); })))
+      .then(function (r) {
+        p.shut = r[0] === null; p.wasLocked = isLocked(p.title);
+        p.title = r[0] === null ? 'Locked' : r[0]; p.note = r[1] || ''; p.ask = r[2] || '';
+        if (p.myFeedback) p.myFeedback.note = r[3] || '';
+        fb.forEach(function (f, i) { f.note = r[4 + i] || ''; });
+        p.shelfId = s.qid;
+        return p;
+      });
+  }
+
+  // ---------- waiting on this device (IndexedDB has room for files; a small fallback when it isn't there) ----------
+  var dbP = null;
+  function idb() {
+    if (!dbP) dbP = new Promise(function (ok, no) {
+      if (!window.indexedDB) return no(new Error('none'));
+      var r = indexedDB.open('wg-waiting', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('q'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+    return dbP;
+  }
+  function queued(id) {
+    return idb().then(function (d) { return new Promise(function (ok) { var g = d.transaction('q').objectStore('q').get('rg-' + id); g.onsuccess = function () { ok(g.result || []); }; g.onerror = function () { ok([]); }; }); },
+      function () { return storeJ('rg-q-' + id) || []; });
+  }
+  function keep(id, q) {
+    return idb().then(function (d) { return new Promise(function (ok) { var t = d.transaction('q', 'readwrite'), st = t.objectStore('q'); if (q.length) st.put(q, 'rg-' + id); else st.delete('rg-' + id); t.oncomplete = function () { ok(true); }; t.onerror = t.onabort = function () { ok(false); }; }); },
+      function () { try { storeJ('rg-q-' + id, q); return true; } catch (e) { return false; } });
+  }
+  var retry = 0;
+  function offlineOn() {
+    var o = document.getElementById('offline');
+    o.textContent = 'A bookshelf can’t be reached right now. Keep reading: what you send waits on this device and goes when it’s back.';
+    o.hidden = false;
+    if (!retry) retry = setInterval(flushAll, 30000);
+  }
+  function flushAll() {
+    var any = false;
+    return Promise.all(state.shelves.map(function (s) {
+      return queued(s.qid).then(function (q) {
+        if (!q.length) return null;
+        var next = function () {
+          if (!q.length) return keep(s.qid, q);
+          var x = q[0];
+          return s.call(x.action, x.args).then(function () { any = true; q.shift(); return keep(s.qid, q).then(next); }, function (e) {
+            if (e.offline) throw e;
+            q.shift(); toast('Something you sent while away couldn’t go: ' + e.message, true); return keep(s.qid, q).then(next);
+          });
+        };
+        return next();
+      });
+    })).then(function () {
+      document.getElementById('offline').hidden = true; clearInterval(retry); retry = 0;
+      if (any) toast('Back. Everything you sent has gone.');
+    }, function () { /* still away */ });
+  }
+  window.addEventListener('online', function () { if (retry) flushAll(); });
+
+  // ---------- copies on this device: files opened stay (locked, as they came), for when a shelf can't be reached ----------
+  var copiesP = null;
+  function copies() {
+    if (!copiesP) copiesP = new Promise(function (ok, no) {
+      if (!window.indexedDB) return no(new Error('none'));
+      var r = indexedDB.open('wg-copies', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('f'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+    return copiesP;
+  }
+  function getFile(s, p, file) {
+    var k = s.qid + '|' + p.id + '|' + (p.version || 0) + '|' + file;
+    var put = function (r) { copies().then(function (d) { var t = d.transaction('f', 'readwrite'); t.objectStore('f').put({ name: r.name, type: r.type, b64: r.b64 }, k); }, function () { /* no room: fine */ }); return r; };
+    var got = function () { return copies().then(function (d) { return new Promise(function (ok) { var g = d.transaction('f').objectStore('f').get(k); g.onsuccess = function () { ok(g.result || null); }; g.onerror = function () { ok(null); }; }); }, function () { return null; }); };
+    return s.call('file', { piece: p.id, file: file }).then(put, function (e) {
+      if (!e.offline) throw e;
+      return got().then(function (c) { if (c) return c; throw new Error('This isn’t on this device yet. It opens when the bookshelf can be reached.'); });
+    });
+  }
+
+  // ---------- state ----------
+  var state = { shelves: [], groups: {}, pick: null, room: null };
+  var SET = Object.assign({ theme: 'paper', less: true, size: 'm', font: 'serif', spacing: 'normal', width: 'normal' }, storeJ('rg-settings') || {});
+  function saveSet() { storeJ('rg-settings', SET); applySet(); }
+  function applySet() {
+    document.body.classList.toggle('less', !!SET.less);
+    var light = SET.theme === 'light';
+    document.documentElement.style.setProperty('--bg', light ? '#e3ddd0' : '#191919');
+  }
+  function shelvesOf(sel) {
+    if (!sel) return [];
+    if (sel.kind === 'room') return state.shelves.filter(function (s) { return s.roomId === sel.id; });
+    return state.shelves.filter(function (s) { return s.gid === sel.id; });
+  }
+  function shelfById(id) { return state.shelves.filter(function (s) { return s.qid === id; })[0]; }
+
+  // ---------- loading every shelf ----------
+  function loadAll() {
+    var jobs = LIB.rooms.map(function (r) {
+      var s = new Shelf({ qid: r.id, roomId: r.id, at: r, key: r.key, lock: r.lock, olds: r.olds || [], kind: 'room' });
+      return s.load();
+    });
+    LIB.groups.forEach(function (g) { jobs.push(loadGroup(g)); });
+    return Promise.all(jobs).then(function (lists) {
+      var out = []; lists.forEach(function (x) { if (Array.isArray(x)) out = out.concat(x); else if (x) out.push(x); });
+      state.shelves = out;
+      LIB.rooms.forEach(function (r) { var s = shelfById(r.id); if (s && s.me) r.name = s.me.writer; });
+      saveLib();
+      return out;
+    });
+  }
+  /** A group: the starter's list says where each member's shelf lives; a seat in each, with the name typed once. */
+  function loadGroup(g) {
+    var start = { endpoint: g.starter };
+    var seatKey = function (ep) { return (g.seats || {})[ep]; };
+    return api(start, seatKey(g.starter) || g.joinKey, 'g.list', { group: g.id }).then(function (r) {
+      g.name = r.name;
+      return Promise.all(r.members.map(function (m) { return unlockText(g.lock, m.entry).then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } }); }));
+    }).then(function (members) {
+      members = members.filter(function (m) { return m && /^https?:\/\//.test(m.endpoint || ''); });
+      g.members = members.map(function (m) { return { name: m.name, endpoint: m.endpoint }; });
+      if (!g.myName) return [];
+      return Promise.all(members.map(function (m) {
+        var at = { endpoint: m.endpoint };
+        var ensure = seatKey(m.endpoint) ? Promise.resolve(seatKey(m.endpoint)) : api(at, g.joinKey, 'g.join', { group: g.id, name: g.myName }).then(function (j) { g.seats[m.endpoint] = j.seat; return j.seat; });
+        return ensure.then(function (k) {
+          var s = new Shelf({ qid: g.gid + '|' + hash(m.endpoint).toString(36), gid: g.gid, at: at, key: k, lock: m.lock, kind: 'group', member: m.name });
+          return s.load();
+        }).catch(function (e) { var s = new Shelf({ qid: g.gid + '|' + hash(m.endpoint).toString(36), gid: g.gid, at: at, key: '', lock: m.lock, kind: 'group', member: m.name }); s.error = e; return s; });
+      }));
+    }).catch(function (e) { g.error = e.message; return []; });
+  }
+
+  // ---------- covers, in the shelf's style ----------
+  var PAL = [['#1c2430', '#4f6276', '#e9e3d6'], ['#17231d', '#46634f', '#d8e0cf'], ['#2a1416', '#6e3a34', '#ecd9c6'], ['#0f2328', '#336167', '#f2efe6'],
+    ['#241726', '#62446b', '#e6d6e4'], ['#2b1d14', '#6f5038', '#efe2cc'], ['#161a33', '#3f4a7c', '#e4e0ee'], ['#0f2a22', '#316653', '#d9ebe3'],
+    ['#efe6d2', '#bca782', '#2b2622'], ['#dfe5d6', '#93a88d', '#243028'], ['#e4ecf0', '#93b3c4', '#1f2d38'], ['#f1e1dc', '#c79e93', '#3a2626']];
+  var FACES = [["900 17px/1.05 'Playfair Display', serif", false], ["400 19px/0.95 'Anton', sans-serif", true], ["400 23px/0.9 'Bebas Neue', sans-serif", true], ["700 14px/1.1 'Josefin Sans', sans-serif", true], ["900 13px/1.15 'Cinzel', serif", true]];
+  function look(p) { var h = p.cover && typeof p.cover.seed === 'number' ? (p.cover.seed >>> 0) : hash(p.id + p.title); return { pal: PAL[h % PAL.length], face: FACES[(h >>> 8) % FACES.length], mo: (h >>> 16) % 3 }; }
+  function ribbonSvg(w, h, fill, stroke, dash) {
+    var s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('width', w); s.setAttribute('height', h); s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', 'M1 0h' + (w - 2) + 'v' + (h - 1) + 'l-' + ((w - 2) / 2) + '-' + Math.round(h / 6) + '-' + ((w - 2) / 2) + ' ' + Math.round(h / 6) + 'z');
+    p.setAttribute('fill', fill); if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', '1.2'); }
+    if (dash) { p.setAttribute('stroke-dasharray', '3 2'); p.setAttribute('class', 'empty'); }
+    s.appendChild(p); return s;
+  }
+  function coverEl(p, tag, marked) {
+    var L = look(p), pal = L.pal;
+    var motif = L.mo === 0 ? 'repeating-linear-gradient(90deg,' + pal[1] + ' 0 1px,transparent 1px 9px)' : L.mo === 1 ? 'repeating-linear-gradient(0deg,' + pal[1] + ' 0 1px,transparent 1px 7px)' : 'linear-gradient(' + pal[1] + ',' + pal[1] + ')';
+    return el('span', { class: 'cover', style: 'background:' + pal[0] + ';color:' + pal[2] }, [
+      el('span', { class: 'motif', 'aria-hidden': 'true', style: 'height:' + (L.mo === 2 ? 26 : 46) + 'px;background-image:' + motif }),
+      el('span', { class: 'ctitle', style: 'font:' + L.face[0] + ';text-transform:' + (L.face[1] ? 'uppercase' : 'none'), text: p.title }),
+      el('span', { class: 'cauthor', text: p.author }),
+      tag ? el('span', { class: 'tag', text: tag }) : null,
+      marked ? el('span', { class: 'ribbon' }, [ribbonSvg(10, 30, 'var(--gold)')]) : null
+    ]);
+  }
+
+  // ---------- your place, your bookmark and your marks on each piece (kept on this device; the place also with the writer's shelf, so other devices know it) ----------
+  function pk(s, p) { return 'rg-p-' + s.qid + '-' + p.id; }
+  function mine(s, p) { return storeJ(pk(s, p)) || {}; }
+  function saveMine(s, p, o) { storeJ(pk(s, p), o); }
+  function marksOf(s, p) { return storeJ('rg-m-' + s.qid + '-' + p.id) || []; }
+  function saveMarks(s, p, m) { storeJ('rg-m-' + s.qid + '-' + p.id, m); store('rg-mf', String(MARKS_FORMAT)); }
+
+  // ---------- drawing the library ----------
+  function currentSel() {
+    var sel = LIB.picked;
+    var exists = sel && (sel.kind === 'room' ? LIB.rooms.some(function (r) { return r.id === sel.id; }) : LIB.groups.some(function (g) { return g.gid === sel.id; }));
+    if (!exists) sel = LIB.rooms.length ? { kind: 'room', id: LIB.rooms[0].id } : LIB.groups.length ? { kind: 'group', id: LIB.groups[0].gid } : null;
+    return sel;
+  }
+  function selName(sel) {
+    if (!sel) return '';
+    if (sel.kind === 'room') { var s = shelfById(sel.id); return (s && s.me && s.me.writer) || 'Writer'; }
+    var g = LIB.groups.filter(function (x) { return x.gid === sel.id; })[0]; return (g && g.name) || 'Reading group';
+  }
+  function possessive(n) { return n + (/s$/i.test(n) ? '’' : '’s'); }
+  function tagOf(s, p) {
+    if (isMinePiece(s, p)) return (p.feedback || []).length ? 'NOTES' : '';
+    if (p.myFeedback) return 'SENT';
+    if (p.read) return '';
+    return 'NEW';
+  }
+  function isMinePiece(s, p) { return p.shelf === 'mine'; }
+  function piled(s, p) {
+    if (isMinePiece(s, p)) return false;
+    var pr = (p.prefs || {}).pile;
+    if (pr === 'in:' + p.version) return true;
+    if (pr === 'out:' + p.version) return false;
+    if (p.hidden) return true;
+    return false;
+  }
+  var KINDS = { story: 'Stories', 'short story': 'Stories', poem: 'Poems', poems: 'Poems', essay: 'Essays', book: 'Books', novel: 'Books', collection: 'Collections', chapter: 'Chapters' };
+  function kindShelf(k) { var t = String(k || '').trim(); if (!t) return 'On the shelf'; return KINDS[t.toLowerCase()] || t; }
+  function bookBtn(s, p) {
+    var m = mine(s, p);
+    var b = el('button', { type: 'button', class: 'book', 'aria-label': p.title + ' by ' + p.author, onclick: function () { openCard(s, p); } }, [
+      coverEl(p, tagOf(s, p), m.mark !== undefined && m.mark !== null),
+      el('span', { class: 'when', text: (isMinePiece(s, p) ? 'Shared ' : 'Sent ') + day(p.date) })
+    ]);
+    return b;
+  }
+  function shelfEl(name, books, add) {
+    var row = el('div', { class: 'row' });
+    books.forEach(function (x) { row.appendChild(bookBtn(x.s, x.p)); });
+    if (add) row.appendChild(add);
+    return el('section', { class: 'shelf' }, [el('h2', { class: 'lab', text: name }), row]);
+  }
+  function addPlace(s) {
+    return el('button', { type: 'button', class: 'addplace', onclick: function () { openShare(s); } }, [svg(I.plus), 'Share my own writing']);
+  }
+  function drawLib() {
+    var sel = currentSel(); state.pick = sel;
+    var box = document.getElementById('shelves'); box.textContent = '';
+    document.getElementById('whose').textContent = LIB.me ? possessive(LIB.me) + ' library' : '';
+    drawPickup();
+    var label = document.getElementById('barlabel');
+    if (!sel) {
+      box.appendChild(el('p', { class: 'empty', text: 'Your library is empty. Open a link a writer sent you, and their bookshelf comes here.' }));
+      label.textContent = 'Readergather'; drawCatalogue(); return;
+    }
+    label.textContent = possessive(selName(sel)) + ' Bookshelf';
+    var shelves = shelvesOf(sel);
+    if (sel.kind === 'room') {
+      var s = shelves[0];
+      if (!s || s.error) { box.appendChild(el('p', { class: 'empty', text: s && s.error ? s.error.message : 'Opening…' })); drawCatalogue(); return; }
+      var from = s.pieces.filter(function (p) { return p.shelf === 'writer' && !piled(s, p); });
+      var byKind = {}, order = [];
+      from.forEach(function (p) { var k = kindShelf(p.kind); if (!byKind[k]) { byKind[k] = []; order.push(k); } byKind[k].push({ s: s, p: p }); });
+      if (!order.length) box.appendChild(el('p', { class: 'empty', text: 'Nothing on this shelf yet. When ' + s.me.writer + ' sends you something, it appears here.' }));
+      order.forEach(function (k) { box.appendChild(shelfEl(k, byKind[k])); });
+      var own = s.pieces.filter(function (p) { return p.shelf === 'mine'; }).map(function (p) { return { s: s, p: p }; });
+      box.appendChild(shelfEl('Your own writing', own, addPlace(s)));
+      var others = s.pieces.filter(function (p) { return p.shelf === 'group' && !piled(s, p); }).map(function (p) { return { s: s, p: p }; });
+      if (others.length) box.appendChild(shelfEl('From other readers', others));
+      var earlier = s.pieces.filter(function (p) { return piled(s, p); }).map(function (p) { return { s: s, p: p }; });
+      if (earlier.length) box.appendChild(shelfEl('Earlier', earlier));
+    } else {
+      var g = LIB.groups.filter(function (x) { return x.gid === sel.id; })[0];
+      if (!g.myName) { box.appendChild(el('p', { class: 'empty', text: 'Type your name to join ' + (g.name || 'this group') + '.' })); drawCatalogue(); openJoin(g); return; }
+      if (g.error && !shelves.length) box.appendChild(el('p', { class: 'empty', text: g.error }));
+      var planks = {}, porder = [], mineList = [], firstShelf = null;
+      shelves.forEach(function (s2) {
+        if (!s2.ok) return;
+        if (!firstShelf) firstShelf = s2;
+        s2.pieces.forEach(function (p) {
+          if (p.shelf === 'mine') { mineList.push({ s: s2, p: p }); return; }
+          var who = p.shelf === 'writer' ? s2.member || p.author : p.author;
+          if (!planks[who]) { planks[who] = []; porder.push(who); }
+          planks[who].push({ s: s2, p: p });
+        });
+      });
+      porder.forEach(function (who) { box.appendChild(shelfEl(who, planks[who])); });
+      var starterShelf = shelves.filter(function (x) { return x.ok && x.at.endpoint === g.starter; })[0] || firstShelf;
+      box.appendChild(shelfEl(g.myName + ' · you', mineList, starterShelf ? addPlace(starterShelf) : null));
+    }
+    drawCatalogue();
+  }
+  function drawPickup() {
+    var box = document.getElementById('pickup'); box.textContent = '';
+    var l = LIB.last; if (!l) return;
+    var s = shelfById(l.shelf); if (!s) return;
+    var p = s.pieces.filter(function (x) { return x.id === l.piece; })[0]; if (!p || p.shut) return;
+    var L = look(p);
+    box.appendChild(el('button', { type: 'button', class: 'pickup', onclick: function () { openRoom(s, p, null, true); } }, [
+      el('span', { class: 'thumb', style: 'background:' + L.pal[0], 'aria-hidden': 'true' }, [el('span', { style: 'position:absolute;top:-3px;left:5px' }, [ribbonSvg(6, 16, 'var(--gold)')])]),
+      el('span', {}, [el('span', { text: 'Pick up where you left off' }), el('small', { text: p.title + ' · ' + p.author + (l.page ? ' · page ' + l.page + ' of ' + l.pages : '') })])
+    ]));
+  }
+  function newCount(s) { return s.pieces.filter(function (p) { return p.shelf !== 'mine' && !p.read && !p.myFeedback; }).length; }
+  function drawCatalogue() {
+    var box = document.getElementById('cat'); box.textContent = '';
+    var ci = infoBtn('About the Card Catalog', ['Every writer and reading group whose link you opened is here, one card each. Tap a card to read their shelf.', 'Your highlights and notes stay on this device. Only your place in a piece is kept with the writer’s shelf, so another device opens where you left off.']);
+    box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Card Catalog' }), ci.btn, el('button', { type: 'button', class: 'x', 'aria-label': 'Close the Card Catalog', onclick: function () { drawer('cat', false); } }, [el('span', {}, [svg(I.x)])])]));
+    box.appendChild(ci.note);
+    var sel = state.pick;
+    if (LIB.rooms.length) {
+      box.appendChild(el('div', { class: 'lab', text: 'Writers' }));
+      var cards = el('div', { class: 'cards' });
+      LIB.rooms.forEach(function (r) {
+        var s = shelfById(r.id), n = s && s.ok ? newCount(s) : 0, books = s && s.ok ? s.pieces.filter(function (p) { return p.shelf === 'writer'; }).length : 0;
+        var fact = s && s.error ? 'Can’t be reached' : n ? n + ' new' : books + (books === 1 ? ' book' : ' books');
+        cards.appendChild(el('button', { type: 'button', class: 'icard', 'aria-current': String(!!sel && sel.kind === 'room' && sel.id === r.id), onclick: function () { pick({ kind: 'room', id: r.id }); } }, [
+          el('span', { class: 'top' }, [el('span', { class: 'nm', text: (s && s.me && s.me.writer) || r.name || 'Writer' }), el('span', { class: 'fact' + (n ? ' new' : ''), text: fact })]), el('span', { class: 'rule' })]));
+      });
+      box.appendChild(cards);
+    }
+    if (LIB.groups.length) {
+      box.appendChild(el('div', { class: 'lab', text: 'Groups' }));
+      var gc = el('div', { class: 'cards' });
+      LIB.groups.forEach(function (g) {
+        var n = (g.members || []).length;
+        gc.appendChild(el('button', { type: 'button', class: 'icard', 'aria-current': String(!!sel && sel.kind === 'group' && sel.id === g.gid), onclick: function () { pick({ kind: 'group', id: g.gid }); } }, [
+          el('span', { class: 'top' }, [el('span', { class: 'nm', text: g.name || 'Reading group' }), el('span', { class: 'fact', text: n ? n + (n === 1 ? ' member' : ' members') : '' })]), el('span', { class: 'rule' })]));
+      });
+      box.appendChild(gc);
+    }
+    box.appendChild(el('div', { style: 'flex:1' }));
+    if (LIB.rooms.length || LIB.groups.length) box.appendChild(libCard());
+    if (isIOS && !standalone) box.appendChild(el('div', { class: 'homescreen' }, [
+      el('span', {}, ['Keep your library on your home screen']),
+      el('span', { class: 'steps' }, [el('span', {}, [el('b', { text: '1' }), 'Tap Share', svg(I.share)]), el('span', {}, [el('b', { text: '2' }), 'Add to Home Screen', svg(I.homeadd)])]),
+      el('span', { class: 'hint', text: 'Optional. It opens full screen, with every writer already in it.' })]));
+  }
+  var showCode = false;
+  function libCard() {
+    var list = el('div', { class: 'list' });
+    LIB.rooms.forEach(function (r) { var s = shelfById(r.id); list.appendChild(el('span', { text: (s && s.me && s.me.writer) || r.name || 'Writer' })); list.appendChild(el('span', { text: day(r.added) })); });
+    LIB.groups.forEach(function (g) { list.appendChild(el('span', { text: g.name || 'Reading group' })); list.appendChild(el('span', { text: day(g.added) })); });
+    var link = cardLink();
+    var acts = el('div', { class: 'acts' }, [
+      el('button', { type: 'button', class: 'rub', onclick: function () { copy(link, 'Copied your library card. Open it on another device.'); } }, ['Copy link']),
+      el('button', { type: 'button', class: 'rub' + (showCode ? ' main' : ''), onclick: function () { showCode = !showCode; drawCatalogue(); } }, [showCode ? 'Hide code' : 'Show code']),
+      el('a', { class: 'rub', href: 'mailto:?subject=' + encodeURIComponent('My Readergather library card') + '&body=' + encodeURIComponent('Open this to see your whole library:\n\n' + link) }, ['Email it to me'])
+    ]);
+    // the card's own "i" (what the card is for): the drawer's "i" says what the Catalog is, so nothing shows twice
+    var li = infoBtn('About your library card', ['Your library card is your whole library in one link: open it on another phone or computer and every writer and group comes with it.', 'Anyone with the link sees your library, so keep it like a house key. A writer can change their link; their cards here then take the new one.'], true);
+    var kids = [el('div', { class: 'head' }, [el('b', { text: 'Library card' }), li.btn, el('i', { text: LIB.me || '' })]), li.note, list];
+    if (showCode) {
+      var code = qrEl(link);
+      kids.push(el('div', { class: 'qr' }, [code || el('span', { text: 'The code can’t be made here.' }), el('span', { text: 'Scan this with your other phone or computer to open your whole library there.' })]));
+    }
+    kids.push(acts, el('div', { class: 'key', text: 'Keep this like a house key.' }));
+    return el('div', { class: 'libcard on-paper' }, kids);
+  }
+  function qrEl(text) {
+    if (typeof qrcode !== 'function') return null;
+    try {
+      var q = qrcode(0, 'L'); q.addData(text, 'Byte'); q.make();
+      var n = q.getModuleCount(), s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', '-2 -2 ' + (n + 4) + ' ' + (n + 4)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Code for your library card');
+      var d = '';
+      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + x + ' ' + y + 'h1v1h-1z';
+      var p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', '#1d1b18'); s.appendChild(p);
+      return s;
+    } catch (e) { return null; }
+  }
+  function copy(text, said) {
+    var done = function () { toast(said); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { prompt('Copy this link:', text); });
+    else prompt('Copy this link:', text);
+  }
+  function pick(sel) { LIB.picked = sel; saveLib(); drawLib(); if (!document.body.classList.contains('wide')) drawer('cat', false); }
+
+  // ---------- drawers ----------
+  function drawer(which, open) {
+    var cls = which === 'cat' ? 'cat-open' : 'opt-open';
+    if (open === undefined) open = !document.body.classList.contains(cls);
+    if (open && !document.body.classList.contains('wide')) document.body.classList.remove(which === 'cat' ? 'opt-open' : 'cat-open');
+    document.body.classList.toggle(cls, open);
+    document.getElementById(which === 'cat' ? 'catbtn' : 'optbtn').setAttribute('aria-expanded', String(open));
+    document.getElementById(which === 'cat' ? 'cat' : 'opts').setAttribute('aria-hidden', String(!open));
+    if (which === 'opt' && open) drawOptions();
+    if (state.room) setTimeout(function () { layoutRoom(true); }, MOVE + 20);
+  }
+  document.getElementById('catbtn').addEventListener('click', function () { drawer('cat'); });
+  document.getElementById('optbtn').addEventListener('click', function () { drawer('opt'); });
+  document.getElementById('barlabel').addEventListener('click', function () { if (state.room) closeRoom(); });
+  function sizeClass() { document.body.classList.toggle('wide', innerWidth >= 900); }
+
+  // ---------- Stamp Options ----------
+  var OPTS = [
+    { group: 'Stamps and screen', rows: [{ key: 'theme', name: 'Theme', opts: [['paper', 'Paper'], ['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark']] }] },
+    { group: 'Page', rows: [
+      { key: 'size', name: 'Text size', opts: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']] },
+      { key: 'font', name: 'Font', opts: [['serif', 'Serif'], ['sans', 'Sans'], ['easy', 'Easy reading']] },
+      { key: 'spacing', name: 'Spacing', opts: [['snug', 'Snug'], ['normal', 'Normal'], ['airy', 'Airy']] },
+      { key: 'width', name: 'Width', opts: [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']] }] }
+  ];
+  function stampRow(opts, at, onPick, mini, disabled) {
+    var wrap = el('div', { class: 'stamps' }), w = mini ? 76 : 120, gap = mini ? 8 : 12;
+    var placed = el('div', { class: 'placed', 'aria-hidden': 'true' });
+    var face = function (o) { placed.textContent = ''; var sp = el('span'); if (o[2]) sp.appendChild(svg(o[2])); sp.appendChild(document.createTextNode(o[1])); placed.appendChild(sp); };
+    var put = function (i, travel) {
+      var row = Math.floor(0), x = i * (w + gap);
+      // a stamp row may wrap: put the stamp where its spot is
+      var spot = wrap.children[i];
+      if (spot && spot.offsetParent) { x = spot.offsetLeft; placed.style.top = spot.offsetTop + 'px'; }
+      placed.style.setProperty('--stamp-move', travel && !reduce() ? MOVE / 1000 + 's' : '0s');
+      placed.style.left = x + 'px';
+      if (travel && !reduce()) setTimeout(function () { face(opts[i]); }, MOVE / 2); else face(opts[i]);
+      return row;
+    };
+    opts.forEach(function (o, i) {
+      wrap.appendChild(el('button', { type: 'button', class: 'spot', 'aria-pressed': String(i === at), 'aria-disabled': disabled ? 'true' : null, 'aria-label': o[1], onclick: function () {
+        if (disabled) { toast(disabled); return; }
+        if (i === at) return;
+        wrap.children[at] && wrap.children[at].setAttribute('aria-pressed', 'false');
+        at = i; this.setAttribute('aria-pressed', 'true'); put(i, true); onPick(o[0], i);
+      } }, [o[2] ? svg(o[2]) : null, o[1]]));
+    });
+    if (at >= 0) { wrap.appendChild(placed); face(opts[at]); requestAnimationFrame(function () { put(at, false); }); }
+    return el('div', { class: mini ? 'mini' : '' }, [wrap]);
+  }
+  function reduce() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function drawOptions() {
+    var box = document.getElementById('opts'); box.textContent = '';
+    var oi = infoBtn('About Stamp Options', ['How the page looks while you read: the type, its size, the paper and the light. Each stamp changes it at once.', 'These choices are kept on this device only.']);
+    box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Stamp Options' }), oi.btn, el('button', { type: 'button', class: 'x', 'aria-label': 'Close Stamp Options', onclick: function () { drawer('opt', false); } }, [el('span', {}, [svg(I.x)])])]));
+    box.appendChild(oi.note);
+    OPTS.forEach(function (g) {
+      var grp = el('div', { class: 'optgroup' }, [el('div', { class: 'lab', text: g.group })]);
+      g.rows.forEach(function (r) {
+        var at = r.opts.map(function (o) { return o[0]; }).indexOf(SET[r.key]);
+        grp.appendChild(el('div', { class: 'optrow' }, [el('span', { class: 'name', text: r.name }), stampRow(r.opts, at, function (v) { SET[r.key] = v; saveSet(); if (state.room) fontsFor(R.c).then(function () { lastGeom = ''; layoutRoom(true); }); }, true)]));
+      });
+      if (g.group === 'Stamps and screen') grp.appendChild(el('button', { type: 'button', class: 'toggle', 'aria-pressed': String(!!SET.less), onclick: function () { SET.less = !SET.less; this.setAttribute('aria-pressed', String(SET.less)); saveSet(); } }, ['Less motion']));
+      box.appendChild(grp);
+    });
+    var sel = state.pick, s = sel && sel.kind === 'room' ? shelfById(sel.id) : null;
+    if (s && s.ok && s.me && !s.me.seat && s.me.api >= 2) box.appendChild(detailsCard(s));
+    var shelvesNow = shelvesOf(sel).filter(function (x) { return x.ok; });
+    if (shelvesNow.length) box.appendChild(el('div', { class: 'optgroup' }, [el('div', { class: 'lab', text: 'Keep a copy' }), el('span', { class: 'hint', text: 'Everything on this bookshelf in one file, unlocked, on this device.' }), el('button', { type: 'button', class: 'rub', onclick: function () { downloadAll(shelvesNow, this); } }, ['Download everything'])]));
+    box.appendChild(el('details', { class: 'how' }, [el('summary', { text: 'How it’s kept' })].concat(howText().map(function (t) { return el('p', { text: t }); }))));
+  }
+  function detailsCard(s) {
+    var name = el('input', { class: 'field', id: 'me-name', value: s.me.name, maxlength: '80', autocomplete: 'name', 'aria-label': 'Your name' });
+    var mail = el('input', { class: 'field', id: 'me-email', type: 'email', value: s.me.email || '', maxlength: '200', autocomplete: 'email', inputmode: 'email', 'aria-label': 'Your email' });
+    var go = el('button', { type: 'button', class: 'rub', id: 'me-go', onclick: function () {
+      s.call('details', { name: name.value.trim(), email: mail.value.trim() }).then(function (r) { s.me.name = r.name; s.me.email = r.email; LIB.me = LIB.me || r.name; saveLib(); toast('Saved. ' + s.me.writer + ' will see it.'); drawLib(); }).catch(function (e) { toast(e.message, true); });
+    } }, ['Save']);
+    return el('div', { class: 'optgroup' }, [el('div', { class: 'lab', text: 'You, for ' + s.me.writer }), name, mail, go]);
+  }
+  function howText() {
+    return ['Who sees it: only the writer who sent it, and your group for what you share there. This page isn’t public, and search engines are asked not to list it.',
+      'Locked: what you read and send is locked on your device, with a key that is only in your link. Where it’s kept, it can’t be read: not by people, companies or AI.',
+      'Nothing is tracked. Your place, your bookmark, your highlights and notes, and your choices stay in this browser. Your highlights and notes go to the writer only if you send them.',
+      'Yours to take back: you can delete anything you shared, and your notes, at any time. The writer may already have a copy.',
+      'Readergather was made with the help of an AI (Claude, by Anthropic). The AI only helped write the program. It never sees, reads or has access to your writing, your library, or the program as it runs.'];
+  }
+  // ---------- Download everything: one .zip (stored, not squeezed) ----------
+  var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xffffffff; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function zip(entries) {
+    var enc = new TextEncoder(), now = new Date(), parts = [], dir = [], at = 0;
+    var time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var head = function (sig, size) { var h = new DataView(new ArrayBuffer(size)); h.setUint32(0, sig, true); return h; };
+    entries.forEach(function (e) {
+      var name = enc.encode(e.name), crc = crc32(e.bytes), n = e.bytes.length;
+      var h = head(0x04034b50, 30);
+      h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, time, true); h.setUint16(12, date, true);
+      h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, name.length, true);
+      var c = head(0x02014b50, 46);
+      c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, time, true); c.setUint16(14, date, true);
+      c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, name.length, true); c.setUint32(42, at, true);
+      parts.push(new Uint8Array(h.buffer), name, e.bytes); dir.push(new Uint8Array(c.buffer), name);
+      at += 30 + name.length + n;
+    });
+    var size = 0; dir.forEach(function (d) { size += d.length; });
+    var end = head(0x06054b50, 22);
+    end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+    return new Blob(parts.concat(dir, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+  function downloadAll(shelves, btn) {
+    var list = [];
+    shelves.forEach(function (s) { s.pieces.forEach(function (p) { downloadsOf(p).all.forEach(function (f) { list.push({ s: s, p: p, file: f }); }); }); });
+    if (!list.length) return toast('Nothing here to download yet.');
+    var entries = [], used = {}, i = 0, missed = 0, was = btn.textContent; btn.disabled = true;
+    var next = function () {
+      if (i >= list.length) return Promise.resolve();
+      var x = list[i++]; btn.textContent = 'Getting ' + i + ' of ' + list.length + '…';
+      return getFile(x.s, x.p, x.file).then(function (r) { return unlockBytes(locksOf(x.s), unb64(r.b64)).then(function (bytes) {
+        var ext = (r.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+        var base = safeName(x.p.author) + '/' + safeName(x.p.title) + (/\(book\)/.test(r.name) ? ' (book)' : '');
+        var path = base + ext; for (var k = 2; used[path.toLowerCase()]; k++) path = base + ' (' + k + ')' + ext;
+        used[path.toLowerCase()] = 1; entries.push({ name: path, bytes: bytes });
+      }); }, function () { missed++; }).then(next);
+    };
+    next().then(function () {
+      btn.disabled = false; btn.textContent = was;
+      if (!entries.length) return toast('The bookshelf can’t be reached right now, and nothing is on this device yet.', true);
+      save(zip(entries), 'Readergather ' + new Date().toISOString().slice(0, 10) + '.zip');
+      var n = entries.length + (entries.length === 1 ? ' file' : ' files');
+      toast(missed ? 'Downloaded ' + n + '. ' + missed + ' couldn’t be reached; try again later for those.' : 'Downloaded. ' + n + ', unlocked, in one .zip.', !!missed);
+    });
+  }
+  function save(blob, name) {
+    var url = URL.createObjectURL(blob), a = el('a', { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+  }
+
+  // ---------- a book's card: how to read it ----------
+  var READING = /\(read\)\.html$/i;
+  function downloadsOf(p) {
+    var files = (p.files || []).filter(function (f) { return !READING.test(f); });
+    var book = files.filter(function (f) { return /\(book\)( \(\d+\))?\.[a-z0-9]+$/i.test(f); }), ms = files.filter(function (f) { return book.indexOf(f) < 0; });
+    return { all: files, book: book, ms: ms, reading: (p.files || []).filter(function (f) { return READING.test(f); })[0] || '' };
+  }
+  function askedForNotes(p) { return !!(p.extra && p.extra.notes) || !!(p.ask && !(p.extra && p.extra.notes === false)); }
+  function downloadsAllowed(p) { return !(p.extra && p.extra.dl === false); }
+  function choicesOf(s, p) {
+    var m = mine(s, p), d = downloadsOf(p), asked = askedForNotes(p);
+    var c = Object.assign({ read: d.reading ? 'here' : 'pdf', look: asked ? 'ms' : 'book', pages: isTouch ? 'turn' : 'scroll' }, m.choice || {});
+    return c;
+  }
+  var cardBox = null;
+  function closeCard() { if (cardBox) { cardBox.remove(); cardBox = null; } }
+  function openCard(s, p) {
+    closeCard();
+    if (p.shut) { toast('This is locked. Ask ' + (s.me ? s.me.writer : 'the writer') + ' for your new link.', true); return; }
+    var c = choicesOf(s, p), d = downloadsOf(p), allowed = downloadsAllowed(p) || p.shelf === 'mine';
+    var hasWord = allowed && d.all.some(function (f) { return /\.docx?$/i.test(f); }), hasPdf = allowed && d.all.some(function (f) { return /\.pdf$/i.test(f); });
+    var readOpts = [], readAt = 0;
+    if (d.reading) readOpts.push(['here', 'Here', I.here]);
+    if (hasWord) readOpts.push(['word', 'Word', I.word]);
+    if (hasPdf) readOpts.push(['pdf', 'PDF', I.pdf]);
+    if (!readOpts.length && d.all.length) readOpts.push(['file', 'Download', I.pdf]);
+    readOpts.forEach(function (o, i) { if (o[0] === c.read) readAt = i; });
+    if (readOpts[readAt]) c.read = readOpts[readAt][0];
+    var remember = function () { var m = mine(s, p); m.choice = c; saveMine(s, p, m); };
+    var pagesRow = null;
+    var nowBtn = function () { return el('button', { type: 'button', class: 'rub', onclick: function () { readNow(s, p, c); } }, ['Read now', svg(I.arrow)]); };
+    var rows = [];
+    if (readOpts.length) rows.push(el('div', { class: 'choice' }, [el('span', { class: 'lab', text: 'Read' }), stampRow(readOpts, readAt, function (v) { c.read = v; remember(); drawPagesRow(); })]));
+    var looks = [['book', 'Book', I.book], ['ms', 'Manuscript', I.ms]];
+    rows.push(el('div', { class: 'choice' }, [el('span', { class: 'lab', text: 'Look' }), stampRow(looks, c.look === 'ms' ? 1 : 0, function (v) { c.look = v; remember(); })]));
+    pagesRow = el('div', { class: 'choice' });
+    var drawPagesRow = function () {
+      pagesRow.textContent = '';
+      pagesRow.appendChild(el('span', { class: 'lab', text: 'Pages' }));
+      pagesRow.appendChild(stampRow([['turn', 'Turn', I.turn], ['scroll', 'Scroll', I.scroll]], c.pages === 'scroll' ? 1 : 0, function (v) { c.pages = v; remember(); }, false, c.read === 'here' ? null : 'Pages are for reading here. A download opens in its own app.'));
+    };
+    drawPagesRow(); rows.push(pagesRow);
+    var more = el('div', { class: 'more' });
+    if (p.shelf === 'mine') {
+      (p.feedback || []).forEach(function (f) { if (f.file) more.appendChild(el('button', { type: 'button', class: 'quiet', onclick: function () { fetchDownload(s, p, f.file, f.from); } }, ['Notes from ' + f.from])); });
+      more.appendChild(el('button', { type: 'button', class: 'quiet', onclick: function () { var seed = Math.floor(Math.random() * 4294967296); p.cover = { seed: seed }; s.act('cover', { piece: p.id, seed: seed }); drawLib(); } }, ['New cover']));
+      var del = el('button', { type: 'button', class: 'quiet' }, ['Delete']);
+      twice(del, 'Tap again to delete it', function () { s.act('delete', { piece: p.id }).then(function () { s.pieces = s.pieces.filter(function (q) { return q !== p; }); closeCard(); drawLib(); toast('Deleted. The writer may already have a copy.'); }).catch(function (e) { toast(e.message, true); }); });
+      more.appendChild(del);
+    } else {
+      var on = piled(s, p);
+      more.appendChild(el('button', { type: 'button', class: 'quiet', onclick: function () { setPile(s, p, !on); closeCard(); } }, [on ? 'Back on the shelf' : 'Move to Earlier']));
+    }
+    var ask = (askedForNotes(p) && p.ask) || (p.shelf === 'mine' ? '' : p.note || '');
+    var card = el('div', { class: 'bookcard', role: 'dialog', 'aria-label': p.title }, [
+      el('div', { class: 'top' }, [el('span', { class: 'title' }, [el('b', { text: p.title }), el('i', { text: (p.shelf === 'mine' ? 'yours' : 'from ' + p.author) })]), el('span', { style: 'display:flex;gap:8px;align-items:center' }, [nowBtn(), el('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: closeCard }, [el('span', {}, [svg(I.x)])])])]),
+      el('div', { class: 'rule' }),
+      el('div', { class: 'body' }, [ask ? el('p', { class: 'ask', text: '“' + ask + '”' }) : null].concat(rows, [el('div', { class: 'foot' }, [more, nowBtn()])]))
+    ]);
+    cardBox = el('div', { class: 'cardwrap', onclick: function (e) { if (e.target === cardBox) closeCard(); } }, [card]);
+    document.body.appendChild(cardBox);
+    card.querySelector('.rub').focus();
+  }
+  function twice(btn, ask, then) {
+    var first = btn.textContent, armed = null;
+    btn.addEventListener('click', function () {
+      if (armed) { clearTimeout(armed); armed = null; btn.textContent = first; then(); return; }
+      btn.textContent = ask; armed = setTimeout(function () { armed = null; btn.textContent = first; }, 6000);
+    });
+  }
+  function setPile(s, p, on) {
+    p.prefs = p.prefs || {}; var was = p.prefs.pile;
+    p.prefs.pile = (on ? 'in:' : 'out:') + p.version; drawLib();
+    s.act('pref', { piece: p.id, name: 'pile', value: p.prefs.pile }).then(function () { if (on) toast('Moved to Earlier.', false, function () { setPile(s, p, false); }); }).catch(function (e) { p.prefs.pile = was; drawLib(); toast(e.message, true); });
+  }
+  function fetchDownload(s, p, file, from) {
+    toast('Opening…');
+    return getFile(s, p, file).then(function (r) { return unlockBytes(locksOf(s), unb64(r.b64)).then(function (bytes) {
+      var ext = (r.name.match(/\.[a-z0-9]+$/i) || [''])[0];
+      var name = (p.wasLocked || /^manuscript/i.test(r.name) ? safeName(p.title) + (/\(book\)/.test(r.name) ? ' (book)' : '') + ext : r.name);
+      if (from) name = safeName(p.title) + ' — notes from ' + safeName(from) + ext;
+      save(new Blob([bytes], { type: r.type && r.type !== 'application/octet-stream' ? r.type : ext === '.pdf' ? 'application/pdf' : 'application/octet-stream' }), name);
+    }); }).catch(function (e) { toast(e.message, true); });
+  }
+  function readNow(s, p, c) {
+    closeCard();
+    if (c.read === 'here') return openRoom(s, p, c);
+    var d = downloadsOf(p), pool = c.look === 'book' && d.book.length ? d.book : d.ms.length ? d.ms : d.all;
+    var want = c.read === 'word' ? /\.docx?$/i : c.read === 'pdf' ? /\.pdf$/i : /./;
+    var f = pool.filter(function (x) { return want.test(x); })[0] || d.all.filter(function (x) { return want.test(x); })[0];
+    if (!f) return toast('That copy isn’t here.', true);
+    LIB.last = { shelf: s.qid, piece: p.id }; saveLib();
+    fetchDownload(s, p, f);
+    setTimeout(function () { openEndOnly(s, p); }, 400);
+  }
+
+  // ---------- the reading room ----------
+  var ALLOW = { H1: 1, H2: 1, P: 1, EM: 1, STRONG: 1, I: 1, B: 1, HR: 1, BR: 1 }, CLASSES = { flush: 1, verse: 1, stanza: 1, label: 1, byline: 1, end: 1 };
+  function clean(node, into) {
+    node.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) { into.appendChild(document.createTextNode(n.textContent)); return; }
+      if (n.nodeType !== 1) return;
+      if (!ALLOW[n.tagName]) { clean(n, into); return; }
+      var e = document.createElement(n.tagName.toLowerCase());
+      var c = n.getAttribute('class'); if (c && CLASSES[c]) e.className = c;
+      clean(n, e); into.appendChild(e);
+    });
+  }
+  /** The writing as blocks: paragraphs, headings and breaks; stray text gathered into paragraphs. */
+  function blocksOf(html) {
+    var doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+    var art = document.createElement('div'); clean(doc.body, art);
+    var out = [], loose = null;
+    Array.prototype.slice.call(art.childNodes).forEach(function (n) {
+      if (n.nodeType === 1 && /^(P|H1|H2|HR)$/.test(n.tagName)) { loose = null; out.push(n); return; }
+      if (n.nodeType === 3 && !n.textContent.trim()) return;
+      if (!loose) { loose = document.createElement('p'); out.push(loose); }
+      loose.appendChild(n);
+    });
+    return out;
+  }
+  var R = null;   // the open piece: { s, p, c, blocks, pages, at, two, ... }
+  function openEndOnly(s, p) {
+    // a download opened elsewhere: the note card waits here, to send when they've read it
+    openRoom(s, p, Object.assign({}, choicesOf(s, p), { read: 'none' }));
+  }
+  function openRoom(s, p, c, pickup) {
+    closeCard();
+    c = c || choicesOf(s, p);
+    var room = document.getElementById('room'), view = document.getElementById('view');
+    R = { s: s, p: p, c: c, blocks: null, at: 0, pages: [] };
+    state.room = R;
+    room.hidden = false;
+    document.getElementById('lib').setAttribute('aria-hidden', 'true');
+    drawTab();
+    document.getElementById('barlabel').textContent = '';
+    view.textContent = ''; view.appendChild(el('p', { class: 'empty', style: 'padding:40px', text: 'Opening…' }));
+    var d = downloadsOf(p);
+    var go = c.read === 'here' && d.reading ? getFile(s, p, d.reading).then(function (r) { return unlockBytes(locksOf(s), unb64(r.b64)); }).then(function (b) { return blocksOf(new TextDecoder().decode(b)); }) : Promise.resolve([]);
+    go.then(function (blocks) {
+      R.blocks = blocks;
+      var m = mine(s, p);
+      R.startAt = pickup && m.mark !== undefined && m.mark !== null ? m.mark : (m.place || (p.prefs && p.prefs.place && p.prefs.place.v === p.version ? p.prefs.place.at : 0));
+      return fontsFor(c).then(function () { if (R) layoutRoom(); });
+    }).catch(function (e) { view.textContent = ''; view.appendChild(el('p', { class: 'empty', style: 'padding:40px', text: e.message })); });
+  }
+  /** The page's font, loaded before pages are measured (a browser only fetches a font once something uses it). */
+  function fontsFor(c) {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var fam = c.look === 'ms' ? "Tinos" : (FONTS[SET.font] || FONTS.serif).split(',')[0].replace(/'/g, '');
+    return Promise.race([Promise.all(['', 'italic ', 'bold '].map(function (st) { return document.fonts.load(st + '18px "' + fam + '"'); })), new Promise(function (ok) { setTimeout(ok, 2500); })]).catch(function () { /* the fallback font is fine */ });
+  }
+  function closeRoom() {
+    if (!R) return;
+    savePlace(true);
+    hideSel(); closeNote();
+    document.getElementById('room').hidden = true;
+    document.getElementById('lib').removeAttribute('aria-hidden');
+    R = null; state.room = null;
+    drawLib();
+  }
+  function drawTab() {
+    var t = document.getElementById('rtab'), c = R.c;
+    t.textContent = '';
+    t.appendChild(document.createTextNode(R.p.title));
+    var bits = [c.read === 'here' ? 'Here' : c.read === 'none' ? 'Downloaded' : c.read === 'word' ? 'Word' : 'PDF', c.look === 'ms' ? 'Manuscript' : 'Book'];
+    if (c.read === 'here') bits.push(c.pages === 'scroll' ? 'Scroll' : 'Turn');
+    t.appendChild(el('small', { text: bits.join(' · ') }));
+    t.onclick = function () { var s = R.s, p = R.p; savePlace(true); closeRoom(); openCard(s, p); };
+  }
+  var SIZES = { s: 16, m: 18, l: 20, xl: 23 }, LH = { snug: 1.4, normal: 1.6, airy: 1.85 }, MARG = { narrow: .15, normal: .11, wide: .07 };
+  var THEMES = { paper: ['#f7f1e2', '#26221b', '#6a5f50'], light: ['#fdfcf8', '#1f1f1f', '#6b6b6b'], sepia: ['#efe1c6', '#3b2f22', '#6f5b45'], dark: ['#232323', '#d8d3c8', '#9a968e'] };
+  var FONTS = { serif: "'Crimson Pro', Georgia, serif", sans: "Inter, -apple-system, system-ui, sans-serif", easy: "'Atkinson Hyperlegible', Verdana, sans-serif" };
+  /** Pages for this screen and these settings. Turn: one page, or two side by side when there's room. Scroll: the same pages stacked. */
+  function geometry() {
+    var view = document.getElementById('view'), W = view.clientWidth, H = view.clientHeight;
+    var scroll = R.c.pages === 'scroll', ms = R.c.look === 'ms';
+    var g = { scroll: scroll, two: false };
+    if (scroll) { g.w = Math.min(W - 24, ms ? 720 : 680); g.h = Math.round(g.w * 1.3); }
+    else {
+      var availH = H - 12, two = W >= 900 && W / availH > 1.25;
+      g.two = two;
+      g.w = two ? Math.min(Math.floor((W - 112) / 2), 600) : Math.min(W - (W < 600 ? 12 : 112), 680);
+      g.h = Math.min(availH, Math.round(g.w * (two ? 1.42 : 1.6)), 1100);
+      if (W < 600) g.h = availH;
+    }
+    var size = SIZES[SET.size] || 18; if (g.w < 420) size = Math.max(15, size - 1);
+    g.size = size; g.lh = ms ? 2 : (LH[SET.spacing] || 1.6);
+    g.padX = Math.max(18, Math.round(g.w * (MARG[SET.width] || .11)));
+    g.padT = Math.max(30, Math.round(g.h * .07)); g.padB = Math.max(40, Math.round(g.h * .075));
+    return g;
+  }
+  function pageEl(g, n) {
+    var t = THEMES[SET.theme] || THEMES.paper;
+    var pg = el('div', { class: 'page' + (R.c.look === 'ms' ? ' ms' : ''), style: 'width:' + g.w + 'px;height:' + g.h + 'px;--pg:' + t[0] + ';--pg-ink:' + t[1] + ';--pg-muted:' + t[2] + ';--pg-font:' + (FONTS[SET.font] || FONTS.serif) + ';--pg-size:' + g.size + 'px;--pg-lh:' + g.lh + ';--pg-align:' + (R.c.look === 'ms' ? 'left' : 'justify') + ';--pg-last:' + (R.c.look === 'ms' ? 'auto' : 'justify') });
+    var pc = el('div', { class: 'pc', style: 'left:' + g.padX + 'px;right:' + g.padX + 'px;top:' + g.padT + 'px;bottom:' + g.padB + 'px' });
+    pg.appendChild(pc);
+    pg.appendChild(el('div', { class: 'run', 'data-skip': '1', style: 'top:' + Math.round(g.padT * .4) + 'px', text: n % 2 ? R.p.author : R.p.title }));
+    pg.appendChild(el('div', { class: 'folio', 'data-skip': '1', style: 'bottom:' + Math.round(g.padB * .35) + 'px', text: String(n) }));
+    pg.pc = pc;
+    return pg;
+  }
+  function over(pc) { return pc.scrollHeight > pc.clientHeight + 1; }
+  /** Split a paragraph at a word so its first part fits on this page: the rest goes on the next. */
+  function splitFit(b, pc) {
+    var walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), cuts = [], n;
+    while ((n = walker.nextNode())) { var t = n.textContent, re = /\s+/g, m; while ((m = re.exec(t))) cuts.push({ node: n, off: m.index + m[0].length }); }
+    if (!cuts.length) return null;
+    var part = function (i) {
+      var r = document.createRange(); r.setStart(b, 0); r.setEnd(cuts[i].node, cuts[i].off);
+      var e = b.cloneNode(false); e.appendChild(r.cloneContents()); e.classList.add('split'); return e;
+    };
+    var lo = 0, hi = cuts.length - 1, best = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1, e = part(mid);
+      pc.appendChild(e); var ok = !over(pc); pc.removeChild(e);
+      if (ok) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (best < 0) return null;
+    var first = part(best), r2 = document.createRange();
+    r2.setStart(cuts[best].node, cuts[best].off); r2.setEnd(b, b.childNodes.length);
+    var rest = b.cloneNode(false); rest.appendChild(r2.cloneContents()); rest.classList.remove('split'); rest.classList.add('cont');
+    if (b.classList.contains('split')) first.classList.add('split');
+    return [first, rest];
+  }
+  function paginate(g) {
+    var measure = el('div', { style: 'position:absolute;left:-99999px;top:0;visibility:hidden' });
+    document.body.appendChild(measure);
+    var pages = [], n = 1, pg = pageEl(g, n); measure.appendChild(pg);
+    var q = R.blocks.map(function (b) { return b.cloneNode(true); });
+    var newPage = function () { pages.push(pg); n++; pg = pageEl(g, n); measure.appendChild(pg); };
+    while (q.length) {
+      var b = q.shift();
+      pg.pc.appendChild(b);
+      if (!over(pg.pc)) continue;
+      pg.pc.removeChild(b);
+      var parts = b.tagName === 'P' ? splitFit(b, pg.pc) : null;
+      if (parts) { pg.pc.appendChild(parts[0]); q.unshift(parts[1]); newPage(); continue; }
+      if (!pg.pc.childNodes.length) { pg.pc.appendChild(b); newPage(); continue; }   // taller than a page: it goes as it is
+      // a heading never waits alone at the foot of a page
+      var last = pg.pc.lastChild;
+      newPage();
+      if (last && /^H[12]$/.test(last.tagName) && last.previousSibling) { last.parentNode.removeChild(last); pg.pc.appendChild(last); }
+      q.unshift(b);
+    }
+    if (pg.pc.childNodes.length) pages.push(pg); else measure.removeChild(pg);
+    // the note card at the end is the last page
+    var end = pageEl(g, pages.length + 1); end.classList.add('endpage'); end.querySelector('.folio').textContent = ''; end.querySelector('.run').textContent = '';
+    pages.push(end);
+    measure.remove();
+    pages.forEach(function (x) { x.remove(); });
+    return pages;
+  }
+  var lastGeom = '';
+  function layoutRoom(keepPlace) {
+    if (!R || !R.blocks) return;
+    var view = document.getElementById('view'), g = geometry();
+    var key = JSON.stringify(g) + SET.theme + SET.font + R.c.look;
+    var at = keepPlace && R.pages.length ? currentOffset() : R.startAt || 0;
+    if (key === lastGeom && R.pages.length && keepPlace) return;
+    lastGeom = key;
+    R.g = g; R.pages = R.blocks.length ? paginate(g) : paginate(g);
+    view.className = g.scroll ? 'scroll' : '';
+    document.documentElement.style.setProperty('--spread', (g.two ? g.w * 2 : g.w) + 'px');
+    R.text = null;
+    drawEnd();
+    if (g.scroll) {
+      view.textContent = '';
+      var sp = el('div', { class: 'spread' }); R.pages.forEach(function (x) { sp.appendChild(x); }); view.appendChild(sp);
+      indexText(); applyMarks();
+      goTo(pageOfOffset(at), true);
+      view.onscroll = function () { clearTimeout(R.st); R.st = setTimeout(function () { R.at = topPage(); savePlace(); drawRibbons(); drawCount(); }, 120); };
+    } else {
+      view.onscroll = null;
+      indexText();
+      showSpread(pageOfOffset(at));
+    }
+  }
+  function first(i) { return R.g.two ? i - (i % 2) : i; }
+  function showSpread(i) {
+    var view = document.getElementById('view');
+    i = Math.max(0, Math.min(R.pages.length - 1, first(i)));
+    R.at = i;
+    view.textContent = '';
+    var sp = el('div', { class: 'spread', style: 'top:6px' });
+    sp.appendChild(R.pages[i]); if (R.g.two && R.pages[i + 1]) sp.appendChild(R.pages[i + 1]);
+    view.appendChild(sp);
+    view.appendChild(el('button', { type: 'button', class: 'turnbtn prev', 'aria-label': 'Previous page', onclick: function () { turn(-1); } }, ['‹']));
+    view.appendChild(el('button', { type: 'button', class: 'turnbtn next', 'aria-label': 'Next page', onclick: function () { turn(1); } }, ['›']));
+    applyMarks();
+    drawRibbons(); drawCount(); savePlace();
+  }
+  function turn(d) {
+    if (!R || R.g.scroll) return;
+    var step = R.g.two ? 2 : 1, to = R.at + d * step;
+    if (to < 0 || to > R.pages.length - 1) return;
+    hideSel(); closeNote();
+    showSpread(to);   // at once, like an e-reader: no animation
+  }
+  function goTo(i, instant) {
+    if (R.g.scroll) { var pg = R.pages[i]; if (pg) document.getElementById('view').scrollTop = pg.offsetTop - 12; R.at = i; drawRibbons(); drawCount(); }
+    else showSpread(i);
+  }
+  function topPage() {
+    var view = document.getElementById('view'), y = view.scrollTop + 40, at = 0;
+    R.pages.forEach(function (pg, i) { if (pg.offsetTop <= y) at = i; });
+    return at;
+  }
+  function drawCount() {
+    var n = R.pages.length - 1, i = R.at + 1;
+    var lbl = document.getElementById('barlabel'); lbl.textContent = 'Reading Room';
+    var txt = i > n ? 'Your note' : R.g.two && !R.g.scroll && i + 1 <= n ? 'Pages ' + i + '–' + (i + 1) + ' of ' + n : 'Page ' + i + ' of ' + n;
+    lbl.appendChild(el('small', { text: txt }));
+  }
+  // ---------- the text as one string: every place, mark and bookmark is an offset in it ----------
+  function indexText() {
+    var nodes = [], text = '';
+    R.pages.forEach(function (pg, pi) {
+      var w = document.createTreeWalker(pg.pc, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { return n.parentNode.closest('[data-skip]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), n;
+      pg.start = text.length;
+      while ((n = w.nextNode())) { nodes.push({ node: n, start: text.length, page: pi }); text += n.textContent; }
+    });
+    R.nodes = nodes; R.text = text;
+  }
+  function pageOfOffset(off) {
+    if (!R.pages.length) return 0;
+    var at = 0; R.pages.forEach(function (pg, i) { if (pg.start <= off && i < R.pages.length - 1) at = i; });
+    return off >= R.text.length && R.text.length ? R.pages.length - 2 : at;
+  }
+  function currentOffset() { return R.pages[R.at] ? R.pages[R.at].start || 0 : 0; }
+  function offsetOf(node, off) {
+    if (node.nodeType !== 3) {
+      // a point between elements: the first text after it
+      var w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), t = node.childNodes[off] ? null : null;
+      var target = node.childNodes[off] || node; var tw = document.createTreeWalker(target, NodeFilter.SHOW_TEXT); t = tw.nextNode();
+      if (!t) return -1; node = t; off = 0;
+    }
+    for (var i = 0; i < R.nodes.length; i++) if (R.nodes[i].node === node) return R.nodes[i].start + off;
+    return -1;
+  }
+  function pointAt(off) {
+    for (var i = 0; i < R.nodes.length; i++) { var x = R.nodes[i]; if (off >= x.start && off <= x.start + x.node.textContent.length) return { node: x.node, off: off - x.start, page: x.page }; }
+    return null;
+  }
+  function savePlace(now) {
+    if (!R || !R.text) return;
+    var off = currentOffset(), m = mine(R.s, R.p); m.place = off; m.pages = R.pages.length - 1; m.page = R.at + 1; saveMine(R.s, R.p, m);
+    LIB.last = { shelf: R.s.qid, piece: R.p.id, page: Math.min(R.at + 1, R.pages.length - 1), pages: R.pages.length - 1 }; saveLib();
+    clearTimeout(R.pt);
+    var send = function () { if (R && R.s.me && R.s.me.api >= 4) R.s.call('pref', { piece: R.p.id, name: 'place', value: { v: R.p.version, at: off } }).catch(function () { /* kept here anyway */ }); };
+    if (now) send(); else R.pt = setTimeout(send, 4000);
+  }
+  // ---------- the bookmark: a ribbon in the margin, level with the first line of the page you're on ----------
+  function drawRibbons() {
+    document.querySelectorAll('.ribbon-btn').forEach(function (x) { x.remove(); });
+    if (!R || !R.text) return;
+    var m = mine(R.s, R.p), mk = m.mark;
+    var shown = R.g.scroll ? [R.at] : R.g.two ? [R.at, R.at + 1] : [R.at];
+    var curPage = R.pages[R.at];
+    var markPage = mk !== undefined && mk !== null ? pageOfOffset(mk) : -1;
+    var put = function (pi, placed) {
+      var pg = R.pages[pi]; if (!pg || pg.classList.contains('endpage')) return;
+      var y = R.g.padT - 6;
+      if (placed) { var pt = pointAt(mk); if (pt) { var rg = document.createRange(); rg.setStart(pt.node, Math.min(pt.off, pt.node.textContent.length)); rg.collapse(true); var rc = rg.getClientRects()[0], pr = pg.getBoundingClientRect(); if (rc) y = Math.max(8, rc.top - pr.top - 8); } }
+      var b = el('button', { type: 'button', class: 'ribbon-btn', 'aria-label': placed ? 'Remove your bookmark' : 'Bookmark this page', 'aria-pressed': String(placed), style: 'left:' + Math.max(0, Math.round(R.g.padX / 2) - 18) + 'px;top:' + y + 'px', onclick: function (e) {
+        e.stopPropagation();
+        var mm = mine(R.s, R.p);
+        if (placed) { mm.mark = null; toast('Bookmark taken off.'); } else { mm.mark = pg.start || 0; toast('Bookmarked. Pick up opens here.'); }
+        saveMine(R.s, R.p, mm); drawRibbons();
+      } }, [placed ? ribbonSvg(14, 34, 'var(--gold)', '#b08a4a') : ribbonSvg(14, 34, 'transparent', 'var(--dash-paper)', true)]);
+      pg.appendChild(b);
+    };
+    shown.forEach(function (pi) { if (pi === markPage) put(pi, true); });
+    if (markPage !== R.at && curPage) put(R.at, false);
+  }
+
+  // ---------- highlights and notes: kept as the words themselves, with a few words either side, so they find their place again ----------
+  function anchorOf(s, e) { var t = R.text; return { start: s, end: e, quote: t.slice(s, e), prefix: t.slice(Math.max(0, s - 32), s), suffix: t.slice(e, e + 32) }; }
+  function allIndexes(t, q) { var out = [], i = t.indexOf(q); while (i >= 0 && out.length < 200) { out.push(i); i = t.indexOf(q, i + 1); } return out; }
+  function commonEnd(a, b) { var n = 0; while (n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n++; return n; }
+  function commonStart(a, b) { var n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++; return n; }
+  /** Where a mark is now: the exact words (the best of several by the words around them and where they were), else the
+   *  same start and end close together (a word or two changed), else nowhere: it's kept and listed at the end. */
+  function resolve(a) {
+    var t = R.text, q = a.quote;
+    if (!q) return null;
+    var score = function (i, len) { return commonEnd(t.slice(Math.max(0, i - 32), i), a.prefix) + commonStart(t.slice(i + len, i + len + 32), a.suffix) - Math.abs(i - a.start) / 5000; };
+    var hits = allIndexes(t, q);
+    if (hits.length) { var best = hits[0], bs = -1e9; hits.forEach(function (i) { var sc = score(i, q.length); if (sc > bs) { bs = sc; best = i; } }); return [best, best + q.length]; }
+    var k = Math.min(24, Math.max(4, Math.floor(q.length / 3))), head = q.slice(0, k), tail = q.slice(-k), cand = null, cs = -1e9;
+    allIndexes(t, head).forEach(function (s) {
+      allIndexes(t, tail).forEach(function (e0) {
+        var e = e0 + tail.length, len = e - s;
+        if (len < q.length * .6 || len > q.length * 1.5 + 20) return;
+        var sc = score(s, len); if (sc > cs) { cs = sc; cand = [s, e]; }
+      });
+    });
+    return cand;
+  }
+  function applyMarks() {
+    if (!R || !R.text) return;
+    // undo the last drawing: marks are drawn afresh on the page's own text
+    R.pages.forEach(function (pg) {
+      pg.pc.querySelectorAll('.nmark').forEach(function (x) { x.remove(); });
+      pg.pc.querySelectorAll('mark.hl').forEach(function (m) { var p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); });
+    });
+    indexText();
+    var marks = marksOf(R.s, R.p); R.orphans = [];
+    var spans = [];
+    marks.forEach(function (m) { var r = resolve(m); if (r) spans.push({ m: m, s: r[0], e: r[1] }); else R.orphans.push(m); });
+    spans.sort(function (a, b) { return b.s - a.s; });   // from the end, so earlier offsets stay true
+    spans.forEach(function (x) { wrap(x.s, x.e, x.m); });
+    indexText();
+    drawEnd(true);
+  }
+  function wrap(s, e, m) {
+    var segs = [];
+    R.nodes.forEach(function (x) { var a = x.start, b = x.start + x.node.textContent.length; if (b <= s || a >= e) return; segs.push({ node: x.node, from: Math.max(0, s - a), to: Math.min(b, e) - a }); });
+    var lastMark = null;
+    segs.reverse().forEach(function (sg, i) {
+      var n = sg.node, r = document.createRange(); r.setStart(n, sg.from); r.setEnd(n, sg.to);
+      var mk = el('mark', { class: 'hl', 'data-m': m.id }); r.surroundContents(mk);
+      if (i === 0) lastMark = mk;
+    });
+    if (lastMark && m.note) {
+      var nb = el('button', { type: 'button', class: 'nmark', 'data-skip': '1', 'data-m': m.id, 'aria-label': 'Your note' });
+      nb.appendChild(svg('M5 4h14v12l-4 4H5z|M15 20v-4h4', 'ic', 16));
+      nb.firstChild.style.cssText = 'fill:var(--gold);stroke:var(--gold-dark);width:16px;height:16px';
+      lastMark.parentNode.insertBefore(nb, lastMark.nextSibling);
+    }
+  }
+  // the selection: Highlight and Note stamps, above it (below it on a phone, where its own menu sits above)
+  var selRange = null;
+  function hideSel() { document.getElementById('selbar').hidden = true; selRange = null; }
+  document.addEventListener('selectionchange', function () {
+    clearTimeout(window.__rgSel);
+    window.__rgSel = setTimeout(function () {
+      if (!R || !R.text) return;
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSel(); return; }
+      var r = sel.getRangeAt(0), inPage = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+      if (!inPage.closest || !inPage.closest('.pc') && !inPage.closest('.spread')) { hideSel(); return; }
+      if (inPage.closest('.endpage')) { hideSel(); return; }
+      selRange = r.cloneRange();
+      var rc = r.getBoundingClientRect(), bar = document.getElementById('selbar');
+      bar.hidden = false;
+      var bw = bar.offsetWidth, bh = bar.offsetHeight;
+      var x = Math.max(8, Math.min(innerWidth - bw - 8, rc.left + rc.width / 2 - bw / 2));
+      var y = isTouch ? rc.bottom + 14 : rc.top - bh - 10;
+      if (y < 8) y = rc.bottom + 10;
+      if (y + bh > innerHeight - 60) y = rc.top - bh - 10;
+      bar.style.left = x + 'px'; bar.style.top = y + 'px';
+    }, 150);
+  });
+  function markFromSel(withNote) {
+    if (!selRange || !R) return;
+    var s = offsetOf(selRange.startContainer, selRange.startOffset), e = offsetOf(selRange.endContainer, selRange.endOffset);
+    if (s < 0 || e <= s) { hideSel(); return; }
+    while (s < e && /\s/.test(R.text[s])) s++;
+    while (e > s && /\s/.test(R.text[e - 1])) e--;
+    // whole words, like Medium: a mark never cuts a word in two
+    while (s > 0 && /[\w\u00C0-\u024F’']/.test(R.text[s - 1]) && /[\w\u00C0-\u024F’']/.test(R.text[s])) s--;
+    while (e < R.text.length && /[\w\u00C0-\u024F’']/.test(R.text[e]) && /[\w\u00C0-\u024F’']/.test(R.text[e - 1])) e++;
+    var m = anchorOf(s, e); m.id = 'm' + Date.now().toString(36); m.at = new Date().toISOString(); m.note = '';
+    var all = marksOf(R.s, R.p); all.push(m); saveMarks(R.s, R.p, all);
+    window.getSelection().removeAllRanges(); hideSel();
+    applyMarks();
+    if (withNote) openNote(m.id, true);
+  }
+  document.getElementById('sel-hl').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  document.getElementById('sel-note').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  document.getElementById('sel-hl').addEventListener('click', function () { markFromSel(false); });
+  document.getElementById('sel-note').addEventListener('click', function () { markFromSel(true); });
+  function closeNote() { var n = document.getElementById('notecard'); n.hidden = true; n.textContent = ''; }
+  function openNote(id, edit) {
+    var all = marksOf(R.s, R.p), m = all.filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    var n = document.getElementById('notecard'); n.textContent = ''; n.hidden = false;
+    var narrow = innerWidth < 700;
+    n.className = 'notecard' + (narrow ? ' sheet' : '') + (edit ? ' editing' : '');
+    n.appendChild(el('div', { class: 'q', text: '“' + m.quote + '”' }));
+    var ta = null;
+    if (edit) { ta = el('textarea', { 'aria-label': 'Your note', placeholder: 'Type your note…', maxlength: '4000' }); ta.value = m.note || ''; n.appendChild(ta); }
+    else n.appendChild(el('div', { class: 'text', text: m.note || 'Highlighted.' }));
+    var finish = function () { if (ta) { m.note = ta.value.trim(); saveMarks(R.s, R.p, all); } closeNote(); applyMarks(); };
+    n.appendChild(el('div', { class: 'acts' }, [
+      edit ? null : el('button', { type: 'button', class: 'quiet', onclick: function () { openNote(id, true); } }, [m.note ? 'Edit' : 'Add a note']),
+      el('button', { type: 'button', class: 'quiet', onclick: function () { saveMarks(R.s, R.p, all.filter(function (x) { return x.id !== id; })); closeNote(); applyMarks(); toast('Taken off.'); } }, ['Remove']),
+      el('button', { type: 'button', class: 'quiet', style: 'color:var(--gold)', onclick: finish }, ['Done'])
+    ]));
+    if (!narrow) {
+      var mk = document.querySelector('mark.hl[data-m="' + id + '"]'), rc = mk ? mk.getBoundingClientRect() : { right: innerWidth / 2, top: 120, bottom: 120, left: innerWidth / 2 };
+      var pg = mk && mk.closest('.page'), pr = pg ? pg.getBoundingClientRect() : rc;
+      var x = pr.right + 16; if (x + 290 > innerWidth) x = Math.max(8, Math.min(innerWidth - 290, rc.left));
+      var y = x === pr.right + 16 ? rc.top - 10 : rc.bottom + 10;
+      n.style.left = x + 'px'; n.style.top = Math.max(8, Math.min(innerHeight - 260, y)) + 'px';
+    }
+    if (ta) ta.focus();
+  }
+  document.addEventListener('click', function (e) {
+    if (!R) return;
+    var t = e.target.closest && e.target.closest('mark.hl, .nmark');
+    if (t) { e.stopPropagation(); openNote(t.getAttribute('data-m'), false); return; }
+    var n = document.getElementById('notecard');
+    if (!n.hidden && !n.contains(e.target) && !n.classList.contains('editing')) closeNote();
+  }, true);
+  // turning: a swipe, a tap near either edge, the keys
+  (function () {
+    var x0 = null, y0 = 0, t0 = 0;
+    var view = document.getElementById('view');
+    view.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
+    view.addEventListener('touchend', function (e) {
+      if (x0 === null || !R || R.g.scroll) return;
+      var sel = window.getSelection(); if (sel && !sel.isCollapsed) { x0 = null; return; }
+      var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dx) > 50 && Math.abs(dy) < 60 && Date.now() - t0 < 800) turn(dx < 0 ? 1 : -1);
+      x0 = null;
+    });
+    view.addEventListener('click', function (e) {
+      if (!R || R.g.scroll || e.defaultPrevented) return;
+      if (e.target.closest('button, a, textarea, input, mark, .endcard')) return;
+      var sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
+      var x = e.clientX / innerWidth;
+      if (x < .22) turn(-1); else if (x > .78) turn(1);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!R || e.defaultPrevented || /^(TEXTAREA|INPUT)$/.test((e.target || {}).tagName || '')) return;
+      if (e.key === 'Escape') { if (!document.getElementById('notecard').hidden) closeNote(); else closeRoom(); return; }
+      if (R.g && R.g.scroll) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); turn(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); turn(-1); }
+    });
+  })();
+
+  // ---------- the note card at the end ----------
+  function drawEnd(keep) {
+    if (!R || !R.pages.length) return;
+    var pg = R.pages[R.pages.length - 1], s = R.s, p = R.p;
+    if (keep && pg.pc.querySelector('.endcard')) { var o = pg.pc.querySelector('.orphans'); if (o) o.replaceWith(orphansEl()); else if (R.orphans && R.orphans.length) pg.pc.querySelector('.endcard').appendChild(orphansEl()); var inc = pg.pc.querySelector('[data-inc]'); if (inc) inc.replaceWith(includeBtn()); return; }
+    pg.pc.textContent = '';
+    if (p.shelf === 'mine') { pg.pc.appendChild(el('p', { class: 'end', text: 'The end of your piece.' })); return; }
+    var files = [];
+    var ta = el('textarea', { placeholder: 'Your impressions…', 'aria-label': 'Your impressions', maxlength: '20000' });
+    ta.value = (mine(s, p).draft || '');
+    ta.addEventListener('input', function () { var m = mine(s, p); m.draft = ta.value; saveMine(s, p, m); });
+    var fileList = el('div', { class: 'files' });
+    var input = el('input', { type: 'file', class: 'sr', multiple: true, accept: 'image/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.pages' });
+    input.addEventListener('change', function () { files = Array.prototype.slice.call(input.files || []); fileList.textContent = ''; files.forEach(function (f) { fileList.appendChild(el('span', { text: f.name })); }); });
+    var sentAt = p.myFeedback && p.myFeedback.date;
+    var card = el('div', { class: 'endcard on-paper' }, [
+      el('div', { class: 'head' }, [el('b', { text: 'A note for ' + (s.member || p.author) }), el('span', { text: askedForNotes(p) ? (s.member || p.author) + ' asked for notes' : 'Just for ' + (s.member || p.author) })]),
+      el('label', {}, [el('span', { class: 'sr', text: 'Your impressions' }), ta]),
+      includeBtn(),
+      fileList,
+      el('div', { class: 'acts' }, [
+        el('label', { class: 'rub', role: 'button', tabindex: '0' }, [svg(I.clip), 'Attach', input]),
+        el('button', { type: 'button', class: 'rub', onclick: function () { openShare(s); } }, [svg(I.plus), 'Share my own writing']),
+        el('span', { style: 'flex:1' }),
+        el('button', { type: 'button', class: 'rub main big', onclick: function () { sendNote(this, ta, files, card); } }, [svg(I.send), 'I read it — send'])
+      ])
+    ]);
+    if (sentAt) card.appendChild(stampSent(sentAt));
+    if (R.orphans && R.orphans.length) card.appendChild(orphansEl());
+    pg.pc.appendChild(card);
+  }
+  function includeBtn() {
+    var s = R.s, p = R.p, n = marksOf(s, p), notes = n.filter(function (m) { return m.note; }).length, hl = n.length;
+    var m = mine(s, p); var on = m.include === undefined ? askedForNotes(p) : !!m.include;
+    if (!hl) return el('span', { 'data-inc': '1', class: 'hint', style: 'color:var(--card-paper-muted)', text: 'Select words to highlight them or add a note.' });
+    var words = 'Include my ' + hl + (hl === 1 ? ' highlight' : ' highlights') + (notes ? ' and ' + notes + (notes === 1 ? ' note' : ' notes') : '');
+    return el('div', { 'data-inc': '1', style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap' }, [
+      el('button', { type: 'button', class: 'toggle', 'aria-pressed': String(on), onclick: function () { var mm = mine(s, p); mm.include = !on; saveMine(s, p, mm); this.parentNode.replaceWith(includeBtn()); } }, [words]),
+      el('span', { style: 'font-size:var(--text-s);color:var(--card-paper-muted)', text: on ? (s.member || p.author) + ' sees them with your note.' : 'Off: they stay yours.' })
+    ]);
+  }
+  function orphansEl() {
+    var o = el('div', { class: 'orphans' }, [el('b', { text: 'Couldn’t find this passage' + (R.orphans.length > 1 ? ' (' + R.orphans.length + ')' : '') })]);
+    R.orphans.forEach(function (m) { o.appendChild(el('div', {}, [el('q', { text: m.quote.slice(0, 160) }), m.note ? ' — ' + m.note : ''])); });
+    return o;
+  }
+  function stampSent(date) { return el('div', { class: 'sent', 'aria-hidden': 'true' }, ['READ · SENT', el('small', { text: day(date).toUpperCase() })]); }
+  function sendNote(btn, ta, files, card) {
+    var s = R.s, p = R.p, text = ta.value.trim();
+    var all = marksOf(s, p), m = mine(s, p), include = m.include === undefined ? askedForNotes(p) : !!m.include;
+    var marks = include && all.length ? all.map(function (x) { return { quote: x.quote, prefix: x.prefix, suffix: x.suffix, note: x.note || '', at: x.at }; }) : null;
+    if (files.some(function (f) { return f.size > MAX; })) return toast('A file is too big (40 MB at most).', true);
+    btn.disabled = true;
+    var queuedAny = false;
+    var lockedMarks = marks ? lockText(s.lock, JSON.stringify({ v: 1, title: p.title, version: p.version, marks: marks })) : Promise.resolve('');
+    lockedMarks.then(function (lm) {
+      return lockText(s.lock, text).then(function (lt) {
+        var sends = [];
+        if (!files.length) sends.push(function () { return text || lm ? s.act('feedback', { piece: p.id, note: lt, marks: lm || undefined }) : s.act('read', { piece: p.id }); });
+        files.forEach(function (f, i) {
+          sends.push(function () {
+            return prepare(f).then(function (x) { return lockBytes(s.lock, unb64(x.b64)).then(function (lb) {
+              // several: "feedback page 1.jpg", "page 2"…, in the order chosen; one photo: "feedback photo"; one file keeps its name
+              var name = files.length > 1 ? 'feedback page ' + (i + 1) + '.' + x.ext : isImage(f) ? 'feedback photo.' + x.ext : f.name;
+              return s.act('feedback', { piece: p.id, name: name, type: x.type, b64: b64(lb), note: i === 0 ? lt : '', marks: i === 0 && lm ? lm : undefined });
+            }); });
+          });
+        });
+        var chain = Promise.resolve();
+        sends.forEach(function (f) { chain = chain.then(f).then(function (r) { if (r && r.queued) queuedAny = true; }); });
+        return chain;
+      });
+    }).then(function () {
+      var mm = mine(s, p); mm.draft = ''; saveMine(s, p, mm);
+      p.read = true; p.myFeedback = { date: new Date().toISOString(), note: text };
+      ta.value = '';
+      btn.disabled = false;
+      var old = card.querySelector('.sent'); if (old) old.remove();
+      card.appendChild(stampSent(p.myFeedback.date));
+      toast(queuedAny ? 'Kept. It goes to ' + (s.member || p.author) + ' when the bookshelf is back.' : 'Sent. Thank you!');
+    }).catch(function (e) { btn.disabled = false; toast(e.message, true); });
+  }
+
+  function isImage(f) { return /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name || ''); }
+  /** A phone photo can be 5 MB or more: sent at a size that's still easy to read (2,000 pixels across). */
+  function prepare(f) {
+    var ext = ((f.name || '').match(/\.([a-z0-9]+)$/i) || ['', 'bin'])[1].toLowerCase();
+    var plain = function () { return readFile(f).then(function (x) { return { b64: x, type: f.type || '', ext: ext }; }); };
+    if (!isImage(f) || f.size < 1500000 || !window.createImageBitmap) return plain();
+    return createImageBitmap(f).then(function (bm) {
+      var k = Math.min(1, 2000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+      c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.85); });
+    }).then(function (blob) { return blob ? readFile(blob).then(function (x) { return { b64: x, type: 'image/jpeg', ext: 'jpg' }; }) : plain(); }).catch(plain);
+  }
+  // ---------- Share my own writing: several files at once, each a book on your own shelf ----------
+  var paperBox = null;
+  function closePaper() { if (paperBox) { paperBox.remove(); paperBox = null; } }
+  function paper(card) { closePaper(); paperBox = el('div', { class: 'paperwrap', onclick: function (e) { if (e.target === paperBox) closePaper(); } }, [card]); document.body.appendChild(paperBox); return paperBox; }
+  function openShare(s) {
+    var files = [];
+    var title = el('input', { class: 'field', maxlength: '120', placeholder: 'Title (for one file)…', 'aria-label': 'Title' });
+    var note = el('textarea', { class: 'field', maxlength: '4000', placeholder: 'A note, if you like…', 'aria-label': 'A note' });
+    var lbl = el('span', { text: 'Tap to choose files: Word, PDF, text or photos of pages' });
+    var input = el('input', { type: 'file', class: 'sr', multiple: true, accept: 'image/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.pages' });
+    var drop = el('label', { class: 'drop' }, [lbl, input]);
+    input.addEventListener('change', function () { files = Array.prototype.slice.call(input.files || []); lbl.textContent = files.length === 1 ? files[0].name : files.length + ' files: each one a book'; drop.classList.toggle('has', !!files.length); go.disabled = !files.length; title.disabled = files.length > 1; if (files.length === 1 && !title.value) title.value = files[0].name.replace(/\.[^.]+$/, ''); });
+    var who = s.kind === 'group' ? 'everyone in the group' : s.me ? s.me.writer : 'the writer';
+    var go = el('button', { type: 'button', class: 'rub main big', disabled: true, onclick: function () {
+      if (files.some(function (f) { return f.size > MAX; })) return toast('A file is too big (40 MB at most).', true);
+      go.disabled = true; var i = 0, queuedAny = false;
+      var next = function () {
+        if (i >= files.length) return Promise.resolve();
+        var f = files[i++]; go.textContent = files.length > 1 ? 'Sharing ' + i + ' of ' + files.length + '…' : 'Sharing…';
+        var t = files.length === 1 && title.value.trim() ? title.value.trim() : f.name.replace(/\.[^.]+$/, '');
+        return readFile(f).then(function (b) { return Promise.all([lockBytes(s.lock, unb64(b)), lockText(s.lock, t), lockText(s.lock, i === 1 ? note.value.trim() : '')]); })
+          .then(function (l) { return s.act('share', { name: f.name, type: f.type || '', b64: b64(l[0]), title: l[1], note: l[2], to: s.kind === 'group' ? '*' : 'writer' }); })
+          .then(function (r) { if (r.queued) queuedAny = true; }).then(next);
+      };
+      next().then(function () { closePaper(); toast(queuedAny ? 'Kept. It’s shared when the bookshelf is back.' : 'Shared with ' + who + '.'); return s.load().then(drawLib); })
+        .catch(function (e) { go.disabled = false; go.textContent = 'Share'; toast(e.message, true); });
+    } }, [svg(I.share), 'Share']);
+    paper(el('div', { class: 'papercard on-paper', role: 'dialog', 'aria-label': 'Share my own writing' }, [
+      el('div', { class: 'head' }, [el('b', { text: 'Share my own writing' }), el('i', { text: 'with ' + who })]),
+      drop, title, note,
+      el('div', { style: 'display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap' }, [el('button', { type: 'button', class: 'quiet', onclick: closePaper }, ['Cancel']), go]),
+      el('div', { class: 'small', text: 'Locked on this device before it leaves. Only ' + who + ' can open it.' })
+    ]));
+  }
+  // ---------- joining a group: your name, once ----------
+  function openJoin(g) {
+    var name = el('input', { class: 'field', maxlength: '60', autocomplete: 'name', placeholder: 'Your name…', 'aria-label': 'Your name' }); name.value = LIB.me || '';
+    var go = el('button', { type: 'button', class: 'rub main big', onclick: function () {
+      var n = name.value.trim(); if (!n) { name.focus(); return; }
+      go.disabled = true;
+      api({ endpoint: g.starter }, g.joinKey, 'g.join', { group: g.id, name: n }).then(function (j) {
+        g.myName = j.name; g.name = j.groupName; g.seats[g.starter] = j.seat; LIB.me = LIB.me || j.name; saveLib();
+        closePaper(); return loadGroup(g).then(function (list) { state.shelves = state.shelves.filter(function (x) { return x.gid !== g.gid; }).concat(list); drawLib(); });
+      }).catch(function (e) { go.disabled = false; toast(e.message, true); });
+    } }, ['Join']);
+    paper(el('div', { class: 'papercard on-paper', role: 'dialog', 'aria-label': 'Join the group' }, [
+      el('div', { class: 'head' }, [el('b', { text: 'Join ' + (g.name || 'the reading group') }), el('i', { text: 'a reading group' })]),
+      el('div', { text: 'Type your name the way the group knows you. It’s the only thing you type here.' }),
+      name, el('div', {}, [go]),
+      el('div', { class: 'small', text: 'Nothing to install, nothing to sign up for. What you read and send is locked on your device.' })
+    ]));
+    setTimeout(function () { name.focus(); }, 50);
+  }
+  // ---------- the welcome card: once for each writer ----------
+  function welcome() {
+    var sel = state.pick; if (!sel || sel.kind !== 'room') return;
+    var s = shelfById(sel.id); if (!s || !s.ok) return;
+    LIB.seen = LIB.seen || {};
+    if (LIB.seen[s.qid]) return;
+    var firstEver = !Object.keys(LIB.seen).length;
+    LIB.seen[s.qid] = 1; saveLib();
+    var w = s.me.writer;
+    if (!firstEver) {
+      paper(el('div', { class: 'papercard on-paper', role: 'dialog', 'aria-label': 'Welcome' }, [
+        el('div', { class: 'head' }, [el('b', { text: possessive(w) + ' bookshelf is here too' })]),
+        el('div', { text: possessive(w) + ' card is in your Card Catalog. Tap a card there to change shelves.' }),
+        el('div', {}, [el('button', { type: 'button', class: 'rub main big', onclick: closePaper }, ['Got it'])])
+      ]));
+      return;
+    }
+    var step = function (n, kids) { return el('div', { class: 'step' }, [el('b', { class: 'n', text: String(n) }), el('span', {}, kids)]); };
+    paper(el('div', { class: 'papercard on-paper', role: 'dialog', 'aria-label': 'Welcome' }, [
+      el('div', { class: 'head' }, [el('b', { text: 'Welcome' + (s.me.name ? ', ' + s.me.name : '') }), el('i', { text: 'from ' + w })]),
+      el('div', { text: 'This is ' + possessive(w) + ' bookshelf. Nothing to install, nothing to sign up for.' }),
+      step(1, ['Tap a cover to open it.']),
+      step(2, ['Check how you’d like to read it, then tap ', el('b', { text: 'Read now' }), '.']),
+      step(3, ['Tap the ribbon in the margin to keep your place. Readergather remembers where you stopped anyway.']),
+      step(4, ['At the end, leave a note, or just tap ', el('b', { text: 'I read it — send' }), '.']),
+      el('div', { class: 'small', text: 'Everything you read and send is locked on your device. Only your link opens it, so keep the link to yourself.' }),
+      el('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, [el('button', { type: 'button', class: 'rub main big', onclick: closePaper }, ['Got it']), el('button', { type: 'button', class: 'rub big', onclick: function () { closePaper(); drawer('opt', true); document.querySelector('#opts details.how').open = true; } }, ['How it’s kept'])])
+    ]));
+  }
+
+  // ---------- start ----------
+  function start() {
+    sizeClass(); applySet();
+    var came = readLink();
+    if (came.room) LIB.picked = { kind: 'room', id: came.room };
+    if (came.group) LIB.picked = { kind: 'group', id: came.group };
+    saveLib();
+    drawLib();
+    loadAll().then(function () {
+      LIB.rooms.forEach(function (r) { var s = shelfById(r.id); if (s && s.me && s.me.name && !LIB.me) LIB.me = s.me.name; });
+      saveLib(); drawLib(); welcome();
+      if (innerWidth >= 900 && (LIB.rooms.length + LIB.groups.length) > 1) drawer('cat', true);
+    });
+    var rz = 0;
+    window.addEventListener('resize', function () { sizeClass(); clearTimeout(rz); rz = setTimeout(function () { if (R) layoutRoom(true); }, 200); });
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (R && R.pages.length) { lastGeom = ''; layoutRoom(true); } });
+    window.addEventListener('pagehide', function () { if (R) savePlace(true); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && R) savePlace(true); });
+  }
+  window.__rg = { state: function () { return { lib: LIB, shelves: state.shelves.length, room: R ? { at: R.at, pages: R.pages.length, two: R.g && R.g.two, scroll: R.g && R.g.scroll, text: R.text ? R.text.length : 0 } : null }; }, turn: function (d) { turn(d); }, resolve: function (a) { return resolve(a); } };
+  start();
+})();
+</script>
+</body>
+</html>
