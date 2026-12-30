@@ -2503,6 +2503,8 @@ var qrcode = function() {
   document.getElementById('catbtn').addEventListener('click', function () { drawer('cat'); });
   document.getElementById('optbtn').addEventListener('click', function () { drawer('opt'); });
   document.getElementById('barlabel').addEventListener('click', function () { if (state.room) closeRoom(); });
+  /** Once the page has a size (it can start, and even finish loading, before it has one). */
+  function sized(then) { if (innerWidth) then(); else requestAnimationFrame(function () { sized(then); }); }
   function sizeClass() { document.body.classList.toggle('wide', innerWidth >= 900); }
 
   // ---------- Stamp Options ----------
@@ -3349,9 +3351,12 @@ var qrcode = function() {
     loadAll().then(function () {
       LIB.rooms.forEach(function (r) { var s = shelfById(r.id); if (s && s.me && s.me.name && !LIB.me) LIB.me = s.me.name; });
       saveLib(); drawLib(); welcome();
-      if (innerWidth >= 900 && (LIB.rooms.length + LIB.groups.length) > 1) drawer('cat', true);
+      sized(function () { if (innerWidth >= 900 && (LIB.rooms.length + LIB.groups.length) > 1) drawer('cat', true); });
     });
     var rz = 0;
+    // a page can start before it has a size (innerWidth 0), and Chromium doesn't always send "resize" when it gets one: without
+    // this it stayed in its phone form on a wide screen, and the Card Catalog opened over every book (0.88)
+    if (window.ResizeObserver) new ResizeObserver(sizeClass).observe(document.documentElement);
     window.addEventListener('resize', function () { sizeClass(); clearTimeout(rz); rz = setTimeout(function () { if (R) layoutRoom(true); }, 200); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (R && R.pages.length) { lastGeom = ''; layoutRoom(true); } });
     window.addEventListener('pagehide', function () { if (R) savePlace(true); });
