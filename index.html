@@ -227,8 +227,23 @@ body:not(.wide) .turnbtn { display: none; }
 .notecard textarea { width: 100%; min-height: 72px; resize: vertical; background: transparent; border: 0; outline: 0; color: var(--ink); caret-color: var(--gold); font: var(--text-l)/1.5 var(--ui); padding: 0; }
 .notecard .text { font: var(--text-l)/1.5 var(--ui); white-space: pre-wrap; }
 .notecard .acts { display: flex; justify-content: flex-end; gap: 4px; }
-.notecard.sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; border-radius: var(--r-s) var(--r-s) 0 0; padding: 12px 20px calc(16px + var(--safe-b)); min-height: 240px; }
-.notecard.sheet::before { content: ''; align-self: center; width: 22px; height: 4px; border-radius: 1px; background: var(--handle); }
+/* 0.89: on a phone, Done sits at the top beside the words; placeSheet() keeps the box above the keyboard */
+.notecard.sheet { border-radius: var(--r-s) var(--r-s) 0 0; padding: 8px 20px calc(8px + var(--safe-b)); min-height: 240px; display: grid; gap: 0; grid-template: 'bar bar' auto 'q dn' auto 'text text' minmax(0, 1fr) 'rm ed' auto / minmax(0, 1fr) auto; }
+.notecard.sheet[hidden] { display: none; }
+.notecard.sheet::before { content: ''; grid-area: bar; justify-self: center; width: 22px; height: 4px; margin-bottom: 8px; border-radius: 1px; background: var(--handle); }
+.notecard.sheet .q { grid-area: q; display: block; line-height: 32px; padding: 0; white-space: nowrap; text-overflow: ellipsis; }
+.notecard.sheet textarea, .notecard.sheet .text { grid-area: text; min-height: 0; margin: 12px 0 4px; overflow: auto; }
+.notecard.sheet textarea { resize: none; font-size: var(--text-xl); }   /* an iPhone zooms the page in on smaller words, and Done goes off its edge */
+.notecard.sheet .acts { display: contents; }
+.notecard.sheet .dn { grid-area: dn; border-bottom: 1px solid var(--gold); }
+.notecard.sheet .rm { grid-area: rm; justify-self: start; }
+.notecard.sheet .ed { grid-area: ed; }
+.notecard.sheet.keys { padding-bottom: 8px; }
+/* a phone on its side with the keyboard out: everything on the one line, the rest is for writing */
+.notecard.sheet.short { padding: 0 12px 4px; min-height: 0; grid-template: 'q ed rm dn' auto 'text text text text' minmax(0, 1fr) / minmax(0, 1fr) auto auto auto; }
+.notecard.sheet.short::before { display: none; }
+.notecard.sheet.short .rm, .notecard.sheet.short .ed { border-bottom: 1px solid var(--gold); }
+.notecard.sheet.short textarea, .notecard.sheet.short .text { margin: 6px 0 0; }
 /* the note card at the end */
 .endcard { background: var(--card-paper); color: var(--card-paper-ink); border-radius: var(--r-paper); box-shadow: 0 0 0 1px rgba(94,87,76,.25); padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 14px; position: relative; font-family: var(--ui); text-align: left; line-height: 1.5; font-size: var(--text-l); }
 .endcard .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--gold-dark); padding-bottom: 8px; flex-wrap: wrap; }
@@ -2660,7 +2675,11 @@ var qrcode = function() {
     var pagesRow = null;
     var nowBtn = function () { return el('button', { type: 'button', class: 'rub', onclick: function () { readNow(s, p, c); } }, ['Read now', svg(I.arrow)]); };
     var rows = [];
-    if (readOpts.length) rows.push(el('div', { class: 'choice' }, [el('span', { class: 'lab', text: 'Read' }), stampRow(readOpts, readAt, function (v) { c.read = v; remember(); drawPagesRow(); })]));
+    if (readOpts.length) rows.push(el('div', { class: 'choice' }, [el('span', { class: 'lab', text: 'Read' }), stampRow(readOpts, readAt, function (v) { c.read = v; remember(); drawPagesRow(); drawSay(); })]));
+    // 0.89: where highlights and notes work, said plainly under Read
+    var say = el('div', { class: 'hint', 'aria-live': 'polite' });
+    var drawSay = function () { say.textContent = c.read === 'here' ? 'Highlights and notes work here. They stay in this browser, on this device.' : 'No highlights or notes in a ' + ({ pdf: 'PDF', word: 'Word file' }[c.read] || 'download') + '.' + (d.reading ? ' For those, choose Here.' : ''); };
+    if (readOpts.length && (d.reading || p.shelf !== 'mine')) { drawSay(); rows.push(say); }
     var looks = [['book', 'Book', I.book], ['ms', 'Manuscript', I.ms]];
     rows.push(el('div', { class: 'choice' }, [el('span', { class: 'lab', text: 'Look' }), stampRow(looks, c.look === 'ms' ? 1 : 0, function (v) { c.look = v; remember(); })]));
     pagesRow = el('div', { class: 'choice' });
@@ -2943,14 +2962,15 @@ var qrcode = function() {
     lbl.appendChild(el('small', { text: txt }));
   }
   // ---------- the text as one string: every place, mark and bookmark is an offset in it ----------
+  // Lines are joined with nothing between them, and must stay so (what readers saved depends on it): R.lines knows where each one starts.
   function indexText() {
-    var nodes = [], text = '';
+    var nodes = [], text = '', lines = {};
     R.pages.forEach(function (pg, pi) {
-      var w = document.createTreeWalker(pg.pc, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { return n.parentNode.closest('[data-skip]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), n;
-      pg.start = text.length;
-      while ((n = w.nextNode())) { nodes.push({ node: n, start: text.length, page: pi }); text += n.textContent; }
+      var w = document.createTreeWalker(pg.pc, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: function (n) { return (n.nodeType === 1 ? n : n.parentNode).closest('[data-skip]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), n;
+      pg.start = text.length; lines[text.length] = 1;
+      while ((n = w.nextNode())) { if (n.nodeType === 1) { if (/^(P|H1|H2|BR)$/.test(n.tagName)) lines[text.length] = 1; continue; } nodes.push({ node: n, start: text.length, page: pi }); text += n.textContent; }
     });
-    R.nodes = nodes; R.text = text;
+    R.nodes = nodes; R.text = text; R.lines = lines;
   }
   function pageOfOffset(off) {
     if (!R.pages.length) return 0;
@@ -2959,14 +2979,11 @@ var qrcode = function() {
   }
   function currentOffset() { return R.pages[R.at] ? R.pages[R.at].start || 0 : 0; }
   function offsetOf(node, off) {
-    if (node.nodeType !== 3) {
-      // a point between elements: the first text after it
-      var w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), t = node.childNodes[off] ? null : null;
-      var target = node.childNodes[off] || node; var tw = document.createTreeWalker(target, NodeFilter.SHOW_TEXT); t = tw.nextNode();
-      if (!t) return -1; node = t; off = 0;
-    }
     for (var i = 0; i < R.nodes.length; i++) if (R.nodes[i].node === node) return R.nodes[i].start + off;
-    return -1;
+    // a point between elements (a whole line picked, or up to its very end): where the next words on the page start, else where the last ones end
+    var at = document.createRange(), last = null; at.setStart(node, off); at.collapse(true);
+    for (i = 0; i < R.nodes.length; i++) { var x = R.nodes[i]; if (!x.node.isConnected) continue; if (at.comparePoint(x.node, 0) >= 0) return x.start; last = x; }
+    return last ? last.start + last.node.textContent.length : -1;
   }
   function pointAt(off) {
     for (var i = 0; i < R.nodes.length; i++) { var x = R.nodes[i]; if (off >= x.start && off <= x.start + x.node.textContent.length) return { node: x.node, off: off - x.start, page: x.page }; }
@@ -3026,6 +3043,13 @@ var qrcode = function() {
       });
     });
     return cand;
+  }
+  /** A mark's words to read: the quote, with the line breaks the page shows (the saved quote has none, see indexText). */
+  function wordsOf(m) {
+    var at = R && R.text ? resolve(m) : null, out = '';
+    if (!at || R.text.slice(at[0], at[1]) !== m.quote) return m.quote;
+    for (var i = at[0]; i < at[1]; i++) { if (i > at[0] && R.lines[i] && !/\s/.test(R.text[i - 1] + R.text[i])) out += '\n'; out += R.text[i]; }
+    return out;
   }
   function applyMarks() {
     if (!R || !R.text) return;
@@ -3088,9 +3112,9 @@ var qrcode = function() {
     if (s < 0 || e <= s) { hideSel(); return; }
     while (s < e && /\s/.test(R.text[s])) s++;
     while (e > s && /\s/.test(R.text[e - 1])) e--;
-    // whole words, like Medium: a mark never cuts a word in two
-    while (s > 0 && /[\w\u00C0-\u024F’']/.test(R.text[s - 1]) && /[\w\u00C0-\u024F’']/.test(R.text[s])) s--;
-    while (e < R.text.length && /[\w\u00C0-\u024F’']/.test(R.text[e]) && /[\w\u00C0-\u024F’']/.test(R.text[e - 1])) e++;
+    // whole words, like Medium: a mark never cuts a word in two, and never runs on into the next line (italics inside a word are no edge)
+    while (s > 0 && !R.lines[s] && /[\w\u00C0-\u024F’']/.test(R.text[s - 1]) && /[\w\u00C0-\u024F’']/.test(R.text[s])) s--;
+    while (e < R.text.length && !R.lines[e] && /[\w\u00C0-\u024F’']/.test(R.text[e]) && /[\w\u00C0-\u024F’']/.test(R.text[e - 1])) e++;
     var m = anchorOf(s, e); m.id = 'm' + Date.now().toString(36); m.at = new Date().toISOString(); m.note = '';
     var all = marksOf(R.s, R.p); all.push(m); saveMarks(R.s, R.p, all);
     window.getSelection().removeAllRanges(); hideSel();
@@ -3101,21 +3125,36 @@ var qrcode = function() {
   document.getElementById('sel-note').addEventListener('mousedown', function (e) { e.preventDefault(); });
   document.getElementById('sel-hl').addEventListener('click', function () { markFromSel(false); });
   document.getElementById('sel-note').addEventListener('click', function () { markFromSel(true); });
-  function closeNote() { var n = document.getElementById('notecard'); n.hidden = true; n.textContent = ''; }
+  var noteTyped = false;   // a note is kept as it is typed, so nothing that closes the box can lose it; its mark on the page is drawn when it closes
+  function closeNote() {
+    var n = document.getElementById('notecard'); n.hidden = true; n.textContent = ''; n.removeAttribute('style');
+    if (noteTyped) { noteTyped = false; applyMarks(); }
+  }
+  /** On a phone the box stands on the bottom of what can be seen. The keyboard covers the page without changing the page's own size: only visualViewport tells. */
+  function placeSheet() {
+    var n = document.getElementById('notecard'); if (n.hidden || !n.classList.contains('sheet')) return;
+    var v = window.visualViewport || { width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0 }, foot = v.offsetTop + v.height;
+    n.classList.toggle('short', v.height < 260); n.classList.toggle('keys', foot < innerHeight - 60);
+    n.style.left = v.offsetLeft + 'px'; n.style.width = v.width + 'px'; n.style.maxHeight = (v.height - 8) + 'px';
+    n.style.height = n.classList.contains('editing') ? Math.round(Math.min(v.height - 8, 320, Math.max(240, v.height * .66))) + 'px' : '';
+    n.style.top = Math.ceil(foot) - n.offsetHeight + 'px';
+  }
+  if (window.visualViewport) { visualViewport.addEventListener('resize', placeSheet); visualViewport.addEventListener('scroll', placeSheet); }
+  window.addEventListener('resize', placeSheet);
   function openNote(id, edit) {
+    closeNote();
     var all = marksOf(R.s, R.p), m = all.filter(function (x) { return x.id === id; })[0]; if (!m) return;
     var n = document.getElementById('notecard'); n.textContent = ''; n.hidden = false;
-    var narrow = innerWidth < 700;
+    var narrow = innerWidth < 700 || isTouch && innerHeight < 500;   // a phone, upright or on its side
     n.className = 'notecard' + (narrow ? ' sheet' : '') + (edit ? ' editing' : '');
-    n.appendChild(el('div', { class: 'q', text: '“' + m.quote + '”' }));
+    n.appendChild(el('div', { class: 'q', text: '“' + wordsOf(m) + '”' }));
     var ta = null;
-    if (edit) { ta = el('textarea', { 'aria-label': 'Your note', placeholder: 'Type your note…', maxlength: '4000' }); ta.value = m.note || ''; n.appendChild(ta); }
+    if (edit) { ta = el('textarea', { 'aria-label': 'Your note', placeholder: 'Type your note…', maxlength: '4000' }); ta.value = m.note || ''; ta.addEventListener('input', function () { m.note = ta.value.trim(); noteTyped = true; saveMarks(R.s, R.p, marksOf(R.s, R.p).map(function (x) { return x.id === id ? m : x; })); }); n.appendChild(ta); }
     else n.appendChild(el('div', { class: 'text', text: m.note || 'Highlighted.' }));
-    var finish = function () { if (ta) { m.note = ta.value.trim(); saveMarks(R.s, R.p, all); } closeNote(); applyMarks(); };
     n.appendChild(el('div', { class: 'acts' }, [
-      edit ? null : el('button', { type: 'button', class: 'quiet', onclick: function () { openNote(id, true); } }, [m.note ? 'Edit' : 'Add a note']),
-      el('button', { type: 'button', class: 'quiet', onclick: function () { saveMarks(R.s, R.p, all.filter(function (x) { return x.id !== id; })); closeNote(); applyMarks(); toast('Taken off.'); } }, ['Remove']),
-      el('button', { type: 'button', class: 'quiet', style: 'color:var(--gold)', onclick: finish }, ['Done'])
+      edit ? null : el('button', { type: 'button', class: 'quiet ed', onclick: function () { openNote(id, true); } }, [m.note ? 'Edit' : 'Add a note']),
+      el('button', { type: 'button', class: 'quiet rm', onclick: function () { saveMarks(R.s, R.p, marksOf(R.s, R.p).filter(function (x) { return x.id !== id; })); closeNote(); applyMarks(); toast('Taken off.'); } }, ['Remove']),
+      el('button', { type: 'button', class: 'quiet dn', style: 'color:var(--gold)', onclick: closeNote }, ['Done'])
     ]));
     if (!narrow) {
       var mk = document.querySelector('mark.hl[data-m="' + id + '"]'), rc = mk ? mk.getBoundingClientRect() : { right: innerWidth / 2, top: 120, bottom: 120, left: innerWidth / 2 };
@@ -3124,6 +3163,7 @@ var qrcode = function() {
       var y = x === pr.right + 16 ? rc.top - 10 : rc.bottom + 10;
       n.style.left = x + 'px'; n.style.top = Math.max(8, Math.min(innerHeight - 260, y)) + 'px';
     }
+    placeSheet();
     if (ta) ta.focus();
   }
   document.addEventListener('click', function (e) {
@@ -3211,7 +3251,7 @@ var qrcode = function() {
   function sendNote(btn, ta, files, card) {
     var s = R.s, p = R.p, text = ta.value.trim();
     var all = marksOf(s, p), m = mine(s, p), include = m.include === undefined ? askedForNotes(p) : !!m.include;
-    var marks = include && all.length ? all.map(function (x) { return { quote: x.quote, prefix: x.prefix, suffix: x.suffix, note: x.note || '', at: x.at }; }) : null;
+    var marks = include && all.length ? all.map(function (x) { return { quote: wordsOf(x), prefix: x.prefix, suffix: x.suffix, note: x.note || '', at: x.at }; }) : null;
     if (files.some(function (f) { return f.size > MAX; })) return toast('A file is too big (40 MB at most).', true);
     btn.disabled = true;
     var queuedAny = false;
