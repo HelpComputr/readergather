@@ -11,8 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#191919">
 <title>Readergather</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@900&family=Anton&family=Bebas+Neue&family=Josefin+Sans:wght@700&family=Cinzel:wght@900&display=swap" rel="stylesheet">
+<link href="fonts/fonts.css" rel="stylesheet">
 <style>
 /* Readergather: a little reading library. Wordgather's look (DESIGN.md, "The reader page"): every value is a token here. */
 :root {
@@ -42,7 +41,7 @@ a { color: var(--gold); }
 .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 /* rubber stamps (actions): see-through, ink outline; pointed at, the ink a step stronger */
 .rub { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; background: transparent; border: 1.5px solid var(--gold); border-radius: var(--r-s); color: var(--gold); font: var(--text-m) var(--ui); }
-.rub:hover { color: var(--gold-hi); border-color: var(--gold-hi); }
+.rub:hover, .rub.down { color: var(--gold-hi); border-color: var(--gold-hi); }
 a.rub { text-decoration: none; }
 .rub[disabled] { border-style: dashed; border-color: var(--dash); color: var(--muted); cursor: default; opacity: .5; }
 .rub.big { min-height: 44px; font-size: var(--text-l); }
@@ -218,8 +217,11 @@ body:not(.wide) .turnbtn { display: none; }
 .ms .pc p.byline, .ms .pc p.label, .ms .pc p.end { text-indent: 0; text-align: center; }
 .ms .pc h1, .ms .pc h2 { font-size: 1em; text-transform: uppercase; }
 .endpage .pc { display: flex; flex-direction: column; justify-content: center; }
-/* the selection's stamps, and a note */
+/* the selection's stamps, and a note. foot: picked by a finger, so they are a ribbon in the bottom bar's place, clear of the words and of the phone's own menu; placeSel() */
 .selbar { position: fixed; z-index: 60; display: flex; gap: 8px; padding: 6px; background: var(--card-back); border-radius: var(--r-xs); box-shadow: var(--sh-float); }
+.selbar.foot { height: calc(var(--bar-h) + var(--safe-b)); padding: 0 14px var(--safe-b); align-items: center; justify-content: center; gap: 12px; background: var(--bar); border-radius: 0; box-shadow: inset 0 1px 0 rgba(201,168,106,.2); transform-origin: 0 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.selbar.foot.raised { height: var(--bar-h); padding-bottom: 0; }
+.selbar.foot .rub { min-height: 44px; font-size: var(--text-l); }
 .selbar[hidden], .notecard[hidden] { display: none; }
 .notecard { position: fixed; z-index: 61; width: 280px; background: var(--card); color: var(--ink); border-radius: var(--r-xs); box-shadow: var(--sh-float); padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 8px; }
 .notecard.editing { box-shadow: 0 0 0 1px var(--gold), var(--sh-float); }
@@ -1975,8 +1977,9 @@ var qrcode = function() {
     homeadd: 'M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z|M12 8v8M8 12h8',
     back: 'M19 12H5|M11 6l-6 6 6 6'
   };
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private browsing: fine */ } return null; }
-  function storeJ(k, v, skip) { if (v === undefined) { try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } } store(k, JSON.stringify(v, skip ? function (key, x) { return skip.indexOf(key) >= 0 ? undefined : x; } : undefined)); return null; }
+  /** Read (k), or write (k, v): then true only if this browser really holds it now. */
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch (e) { return v === undefined ? null : false; } }
+  function storeJ(k, v, skip) { if (v === undefined) { try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } } return store(k, JSON.stringify(v, skip ? function (key, x) { return skip.indexOf(key) >= 0 ? undefined : x; } : undefined)); }
   // 0.86 (q85-pin): updates to this page reach every reader at once, except one that would break feedback they have
   // made. Highlights and notes kept on this device carry the format they were written in (rg-mf). A page that can't
   // read that format opens the copy of the page that wrote it (kept at v<format>/ beside this one), so their marks keep
@@ -2060,7 +2063,18 @@ var qrcode = function() {
   // ---------- the library: every writer's shelf and group this browser has opened, kept here only ----------
   var LIBKEY = 'rg-library';
   var LIB = storeJ(LIBKEY) || { v: 1, rooms: [], groups: [], me: '', last: null, seen: {}, picked: null };
-  function saveLib() { storeJ(LIBKEY, LIB, ['fresh', 'error']); writeHash(); }
+  var libText = function (x) { return JSON.stringify(x, function (k, v) { return k === 'fresh' || k === 'error' ? undefined : v; }); }, saved = libText(LIB);   // saved: as this tab last had it
+  function saveLib() { var all = libText(withOthers(storeJ(LIBKEY))); saved = libText(LIB); kept = store(LIBKEY, all); address(); }
+  /** The library to keep: this tab's, with what another tab changed in it meanwhile (a shelf opened there, a writer's new link). */
+  function withOthers(now) {
+    if (!now) return LIB;
+    var was = JSON.parse(saved), of = function (list, k, x) { return (list || []).filter(function (y) { return y[k] === x[k]; })[0]; };
+    var both = function (list, before, there, k) {
+      return list.map(function (x) { var b = of(before, k, x); return b && libText(b) === libText(x) && of(there, k, x) || x; })
+        .concat((there || []).filter(function (x) { return !of(list, k, x); }));
+    };
+    return Object.assign({}, LIB, { rooms: both(LIB.rooms, was.rooms, now.rooms, 'id'), groups: both(LIB.groups, was.groups, now.groups, 'gid'), seen: Object.assign({}, now.seen, LIB.seen) });
+  }
   function roomId(endpoint, key) { return 'r' + hash(endpoint + '|' + key).toString(36); }
   function addRoom(endpoint, key, lock, gas) {
     var id = gas ? 'gas' + hash(key).toString(36) : roomId(endpoint, key);
@@ -2084,16 +2098,25 @@ var qrcode = function() {
       g: LIB.groups.map(function (g) { return [g.starter, g.id, g.joinKey, g.lock, g.myName || '', g.seats || {}]; }), n: LIB.me || '' };
     return PAGE + '#lib=' + b64url(new TextEncoder().encode(JSON.stringify(o)));
   }
-  function writeHash() {
+  // 0.90: the address never holds the library card, so copying it hands nobody your shelves. It is the page's plain
+  // address, which opens your library in this browser. The full link is there only while the home screen steps are open
+  // (an icon takes its address from there, and on an iPhone it can't see what this browser keeps). Where nothing can be
+  // kept, the link that was opened stays. This tab's own history holds the card too (never in the address): it comes back
+  // with a reload, also when the browser has cleared what the page kept.
+  var CAME = location.hash, kept = false, homeSteps = false, wrote = '';
+  function address() {
     if (BOOT && BOOT.gas) return;
-    try { history.replaceState(null, '', location.pathname + location.search + cardLink().slice(PAGE.length)); } catch (e) { /* fine */ }
+    var card = cardLink().slice(PAGE.length), url = location.pathname + location.search + (homeSteps ? card : kept ? '' : CAME);
+    if (url + card === wrote) return;
+    try { history.replaceState({ lib: card }, '', url); wrote = url + card; } catch (e) { /* fine */ }
   }
+  function setHomeSteps(on) { if (homeSteps === on) return; homeSteps = on; address(); drawCatalogue(); }
   /** What the link brought: a writer's shelf (#e= or #s=), a group (#g=), or a whole library card (#lib=). */
-  function readLink() {
-    if (BOOT && BOOT.key) { var hx = (location.hash.match(/[#&]x=([A-Za-z0-9_-]{43})/) || [])[1] || ''; var r0 = addRoom(BOOT.endpoint || location.href.split('#')[0], BOOT.key, BOOT.room || hx, !!BOOT.gas); return { room: r0.id }; }
-    if (location.hash.length < 2) return {};
+  function readLink(hash) {
+    if (BOOT && BOOT.key) { var hx = (hash.match(/[#&]x=([A-Za-z0-9_-]{43})/) || [])[1] || ''; var r0 = addRoom(BOOT.endpoint || location.href.split('#')[0], BOOT.key, BOOT.room || hx, !!BOOT.gas); return { room: r0.id }; }
+    if (hash.length < 2) return {};
     var q = {};
-    location.hash.slice(1).split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+    hash.slice(1).split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
     var lock = function (x) { return /^[A-Za-z0-9_-]{43}$/.test(x || '') ? x : ''; };
     if (q.lib) {
       try {
@@ -2150,11 +2173,11 @@ var qrcode = function() {
     var s = this;
     return Promise.all([s.call('me'), s.call('list')]).then(function (r) {
       s.me = r[0]; s.ok = true;
-      return Promise.all(r[1].pieces.map(function (p) { return openPiece(s, p); })).then(function (ps) { s.pieces = ps; storeJ('rg-cache-' + s.qid, { me: s.me, pieces: ps }); return s; });
+      return Promise.all(r[1].pieces.map(function (p) { return openPiece(s, p); })).then(function (ps) { s.pieces = ps; takeHome(s, true); storeJ('rg-cache-' + s.qid, { me: s.me, pieces: ps }, ['mine']); return s; });
     }).catch(function (e) {
       var kept = storeJ('rg-cache-' + s.qid);
       if (e.offline) offlineOn();
-      if (e.offline && kept) { s.me = kept.me; s.pieces = kept.pieces; s.ok = true; return s; }
+      if (e.offline && kept) { s.me = kept.me; s.pieces = kept.pieces; takeHome(s); s.ok = true; return s; }
       s.error = e; return s;
     });
   };
@@ -2169,6 +2192,27 @@ var qrcode = function() {
         p.shelfId = s.qid;
         return p;
       });
+  }
+
+  /** Up to 0.89 the writer's pages kept a reader's place, what they moved to Earlier and the covers of their own pieces.
+   *  What is still there is copied into this browser (what the browser knows itself is newer), and only once it really is
+   *  kept here, deleted there. Cut short, it's done again next time. there: these came from the pages just now. */
+  function takeHome(s, there) {
+    var taken = [], olds = [];   // olds: pages still on 0.89 delete one thing at a time (and can't let go of a cover)
+    s.pieces.forEach(function (p) {
+      var o = p.prefs || {}, names = Object.keys(o), m = mine(s, p), own = isMinePiece(s, p) && p.cover;
+      if (names.length || own) {
+        if (!m.place && o.place && o.place.v === p.version) m.place = o.place.at;
+        if (m.pile === undefined && o.pile) m.pile = o.pile;
+        if (m.cover === undefined && own) m.cover = p.cover.seed;
+        if (saveMine(s, p, m)) { taken.push(p.id); names.forEach(function (n) { olds.push({ piece: p.id, name: n, value: null }); }); }
+      }
+      delete p.prefs;
+      if (isMinePiece(s, p)) p.cover = m.cover === undefined ? null : { seed: m.cover };
+    });
+    if (!there) return;
+    if (s.me.api >= 7) { if (taken.length) s.call('taken', { pieces: taken }).catch(function () { /* next time */ }); }
+    else olds.reduce(function (q, x) { return q.then(function () { return s.call('pref', x); }); }, Promise.resolve()).catch(function () { /* next time */ });
   }
 
   // ---------- waiting on this device (IndexedDB has room for files; a small fallback when it isn't there) ----------
@@ -2188,7 +2232,17 @@ var qrcode = function() {
   }
   function keep(id, q) {
     return idb().then(function (d) { return new Promise(function (ok) { var t = d.transaction('q', 'readwrite'), st = t.objectStore('q'); if (q.length) st.put(q, 'rg-' + id); else st.delete('rg-' + id); t.oncomplete = function () { ok(true); }; t.onerror = t.onabort = function () { ok(false); }; }); },
-      function () { try { storeJ('rg-q-' + id, q); return true; } catch (e) { return false; } });
+      function () { return storeJ('rg-q-' + id, q); });
+  }
+  /** The name a file is sent under: where the pages are locked, only its ending can be read there. */
+  function sentName(s, what, name) { return !s.lock || /^feedback( page \d{1,3}| photo)?\.[a-z0-9]{1,5}$/i.test(name) ? name : what + ((name || '').match(/\.[a-z0-9]{1,5}$/i) || [''])[0].toLowerCase(); }
+  /** What a 0.89 page kept while away: a file's name goes locked now; a move to Earlier or a new cover stays in this browser (null: nothing to send). */
+  function fromBefore(s, x) {
+    var a = x.args || {}, p = s.pieces.filter(function (y) { return y.id === a.piece; })[0];
+    if (/^(feedback|share)$/.test(x.action) && a.name && sentName(s, '', a.name) !== a.name) return lockText(s.lock, a.name).then(function (n) { return Object.assign({}, a, { name: sentName(s, x.action === 'share' ? 'shared' : 'feedback', a.name) }, x.action === 'share' ? {} : { original: n }); });
+    if (x.action !== 'pref' && x.action !== 'cover') return Promise.resolve(a);
+    if (p) { var m = mine(s, p); if (x.action === 'cover') { m.cover = a.seed; p.cover = { seed: a.seed }; } else if (a.name === 'pile') m.pile = a.value; saveMine(s, p, m); if (!state.room) drawLib(); }
+    return Promise.resolve(null);
   }
   var retry = 0;
   function offlineOn() {
@@ -2197,7 +2251,9 @@ var qrcode = function() {
     o.hidden = false;
     if (!retry) retry = setInterval(flushAll, 30000);
   }
-  function flushAll() {
+  var flushing = null;
+  function flushAll() { return flushing || (flushing = flushOnce().then(function () { flushing = null; })); }   // one at a time, or a thing goes twice
+  function flushOnce() {
     var any = false;
     return Promise.all(state.shelves.map(function (s) {
       return queued(s.qid).then(function (q) {
@@ -2205,7 +2261,7 @@ var qrcode = function() {
         var next = function () {
           if (!q.length) return keep(s.qid, q);
           var x = q[0];
-          return s.call(x.action, x.args).then(function () { any = true; q.shift(); return keep(s.qid, q).then(next); }, function (e) {
+          return fromBefore(s, x).then(function (args) { if (!args) return; return s.call(x.action, args).then(function () { any = true; }); }).then(function () { q.shift(); return keep(s.qid, q).then(next); }, function (e) {
             if (e.offline) throw e;
             q.shift(); toast('Something you sent while away couldn’t go: ' + e.message, true); return keep(s.qid, q).then(next);
           });
@@ -2318,10 +2374,11 @@ var qrcode = function() {
     ]);
   }
 
-  // ---------- your place, your bookmark and your marks on each piece (kept on this device; the place also with the writer's shelf, so other devices know it) ----------
+  // ---------- your place, your bookmark, Earlier, your covers and your marks on each piece: kept on this device only ----------
   function pk(s, p) { return 'rg-p-' + s.qid + '-' + p.id; }
-  function mine(s, p) { return storeJ(pk(s, p)) || {}; }
-  function saveMine(s, p, o) { storeJ(pk(s, p), o); }
+  function mine(s, p) { return storeJ(pk(s, p)) || p.mine || {}; }
+  /** True if this browser keeps it. If it can't, it holds until the page closes. */
+  function saveMine(s, p, o) { p.mine = o; return storeJ(pk(s, p), o); }
   function marksOf(s, p) { return storeJ('rg-m-' + s.qid + '-' + p.id) || []; }
   function saveMarks(s, p, m) { storeJ('rg-m-' + s.qid + '-' + p.id, m); store('rg-mf', String(MARKS_FORMAT)); }
 
@@ -2347,7 +2404,7 @@ var qrcode = function() {
   function isMinePiece(s, p) { return p.shelf === 'mine'; }
   function piled(s, p) {
     if (isMinePiece(s, p)) return false;
-    var pr = (p.prefs || {}).pile;
+    var pr = mine(s, p).pile;
     if (pr === 'in:' + p.version) return true;
     if (pr === 'out:' + p.version) return false;
     if (p.hidden) return true;
@@ -2379,7 +2436,7 @@ var qrcode = function() {
     drawPickup();
     var label = document.getElementById('barlabel');
     if (!sel) {
-      box.appendChild(el('p', { class: 'empty', text: 'Your library is empty. Open a link a writer sent you, and their bookshelf comes here.' }));
+      box.appendChild(el('p', { class: 'empty', text: standalone && isIOS ? 'This icon came without your library. In Safari, open your library, then the Card Catalog: tap Keep your library on your home screen, and add it again while the steps are open.' : 'Open the link your writer sent you to bring your shelf back.' }));
       label.textContent = 'Readergather'; drawCatalogue(); return;
     }
     label.textContent = possessive(selName(sel)) + ' Bookshelf';
@@ -2433,7 +2490,7 @@ var qrcode = function() {
   function newCount(s) { return s.pieces.filter(function (p) { return p.shelf !== 'mine' && !p.read && !p.myFeedback; }).length; }
   function drawCatalogue() {
     var box = document.getElementById('cat'); box.textContent = '';
-    var ci = infoBtn('About the Card Catalog', ['Every writer and reading group whose link you opened is here, one card each. Tap a card to read their shelf.', 'Your highlights and notes stay on this device. Only your place in a piece is kept with the writer’s shelf, so another device opens where you left off.']);
+    var ci = infoBtn('About the Card Catalog', ['Every writer and reading group whose link you opened is here, one card each. Tap a card to read their shelf.', 'Your place in a piece, what you move to Earlier, your highlights and your notes stay in this browser, on this device. Only what you send leaves it. Nobody is told what you open or how far you read.']);
     box.appendChild(el('div', { class: 'dhead' }, [el('span', { class: 'dtitle', text: 'Card Catalog' }), ci.btn, el('button', { type: 'button', class: 'x', 'aria-label': 'Close the Card Catalog', onclick: function () { drawer('cat', false); } }, [el('span', {}, [svg(I.x)])])]));
     box.appendChild(ci.note);
     var sel = state.pick;
@@ -2461,9 +2518,9 @@ var qrcode = function() {
     box.appendChild(el('div', { style: 'flex:1' }));
     if (LIB.rooms.length || LIB.groups.length) box.appendChild(libCard());
     if (isIOS && !standalone) box.appendChild(el('div', { class: 'homescreen' }, [
-      el('span', {}, ['Keep your library on your home screen']),
-      el('span', { class: 'steps' }, [el('span', {}, [el('b', { text: '1' }), 'Tap Share', svg(I.share)]), el('span', {}, [el('b', { text: '2' }), 'Add to Home Screen', svg(I.homeadd)])]),
-      el('span', { class: 'hint', text: 'Optional. It opens full screen, with every writer already in it.' })]));
+      el('button', { type: 'button', class: 'rub', 'aria-expanded': String(homeSteps), onclick: function () { setHomeSteps(!homeSteps); } }, ['Keep your library on your home screen']),
+      homeSteps ? el('span', { class: 'steps' }, [el('span', {}, [el('b', { text: '1' }), 'Tap Share', svg(I.share)]), el('span', {}, [el('b', { text: '2' }), 'Add to Home Screen', svg(I.homeadd)])]) : null,
+      el('span', { class: 'hint', text: homeSteps ? 'Do it while these steps are open: the icon takes your library with it, and every writer in it opens full screen.' : 'Optional. It opens full screen, with every writer already in it.' })]));
   }
   var showCode = false;
   function libCard() {
@@ -2502,7 +2559,7 @@ var qrcode = function() {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { prompt('Copy this link:', text); });
     else prompt('Copy this link:', text);
   }
-  function pick(sel) { LIB.picked = sel; saveLib(); drawLib(); if (!document.body.classList.contains('wide')) drawer('cat', false); }
+  function pick(sel) { LIB.picked = sel; homeSteps = false; saveLib(); drawLib(); if (!document.body.classList.contains('wide')) drawer('cat', false); }
 
   // ---------- drawers ----------
   function drawer(which, open) {
@@ -2513,6 +2570,7 @@ var qrcode = function() {
     document.getElementById(which === 'cat' ? 'catbtn' : 'optbtn').setAttribute('aria-expanded', String(open));
     document.getElementById(which === 'cat' ? 'cat' : 'opts').setAttribute('aria-hidden', String(!open));
     if (which === 'opt' && open) drawOptions();
+    if (which === 'cat' ? !open : open && !document.body.classList.contains('cat-open')) setHomeSteps(false);
     if (state.room) setTimeout(function () { layoutRoom(true); }, MOVE + 20);
   }
   document.getElementById('catbtn').addEventListener('click', function () { drawer('cat'); });
@@ -2692,7 +2750,7 @@ var qrcode = function() {
     var more = el('div', { class: 'more' });
     if (p.shelf === 'mine') {
       (p.feedback || []).forEach(function (f) { if (f.file) more.appendChild(el('button', { type: 'button', class: 'quiet', onclick: function () { fetchDownload(s, p, f.file, f.from); } }, ['Notes from ' + f.from])); });
-      more.appendChild(el('button', { type: 'button', class: 'quiet', onclick: function () { var seed = Math.floor(Math.random() * 4294967296); p.cover = { seed: seed }; s.act('cover', { piece: p.id, seed: seed }); drawLib(); } }, ['New cover']));
+      more.appendChild(el('button', { type: 'button', class: 'quiet', onclick: function () { var m = mine(s, p); m.cover = Math.floor(Math.random() * 4294967296); p.cover = { seed: m.cover }; saveMine(s, p, m); drawLib(); } }, ['New cover']));
       var del = el('button', { type: 'button', class: 'quiet' }, ['Delete']);
       twice(del, 'Tap again to delete it', function () { s.act('delete', { piece: p.id }).then(function () { s.pieces = s.pieces.filter(function (q) { return q !== p; }); closeCard(); drawLib(); toast('Deleted. The writer may already have a copy.'); }).catch(function (e) { toast(e.message, true); }); });
       more.appendChild(del);
@@ -2718,9 +2776,8 @@ var qrcode = function() {
     });
   }
   function setPile(s, p, on) {
-    p.prefs = p.prefs || {}; var was = p.prefs.pile;
-    p.prefs.pile = (on ? 'in:' : 'out:') + p.version; drawLib();
-    s.act('pref', { piece: p.id, name: 'pile', value: p.prefs.pile }).then(function () { if (on) toast('Moved to Earlier.', false, function () { setPile(s, p, false); }); }).catch(function (e) { p.prefs.pile = was; drawLib(); toast(e.message, true); });
+    var m = mine(s, p); m.pile = (on ? 'in:' : 'out:') + p.version; saveMine(s, p, m); drawLib();
+    if (on) toast('Moved to Earlier.', false, function () { setPile(s, p, false); });
   }
   function fetchDownload(s, p, file, from) {
     toast('Opening…');
@@ -2774,7 +2831,7 @@ var qrcode = function() {
     openRoom(s, p, Object.assign({}, choicesOf(s, p), { read: 'none' }));
   }
   function openRoom(s, p, c, pickup) {
-    closeCard();
+    closeCard(); setHomeSteps(false);
     c = c || choicesOf(s, p);
     var room = document.getElementById('room'), view = document.getElementById('view');
     R = { s: s, p: p, c: c, blocks: null, at: 0, pages: [] };
@@ -2789,7 +2846,7 @@ var qrcode = function() {
     go.then(function (blocks) {
       R.blocks = blocks;
       var m = mine(s, p);
-      R.startAt = pickup && m.mark !== undefined && m.mark !== null ? m.mark : (m.place || (p.prefs && p.prefs.place && p.prefs.place.v === p.version ? p.prefs.place.at : 0));
+      R.startAt = pickup && m.mark !== undefined && m.mark !== null ? m.mark : m.place || 0;
       return fontsFor(c).then(function () { if (R) layoutRoom(); });
     }).catch(function (e) { view.textContent = ''; view.appendChild(el('p', { class: 'empty', style: 'padding:40px', text: e.message })); });
   }
@@ -2801,7 +2858,7 @@ var qrcode = function() {
   }
   function closeRoom() {
     if (!R) return;
-    savePlace(true);
+    savePlace();
     hideSel(); closeNote();
     document.getElementById('room').hidden = true;
     document.getElementById('lib').removeAttribute('aria-hidden');
@@ -2815,7 +2872,7 @@ var qrcode = function() {
     var bits = [c.read === 'here' ? 'Here' : c.read === 'none' ? 'Downloaded' : c.read === 'word' ? 'Word' : 'PDF', c.look === 'ms' ? 'Manuscript' : 'Book'];
     if (c.read === 'here') bits.push(c.pages === 'scroll' ? 'Scroll' : 'Turn');
     t.appendChild(el('small', { text: bits.join(' · ') }));
-    t.onclick = function () { var s = R.s, p = R.p; savePlace(true); closeRoom(); openCard(s, p); };
+    t.onclick = function () { var s = R.s, p = R.p; closeRoom(); openCard(s, p); };
   }
   var SIZES = { s: 16, m: 18, l: 20, xl: 23 }, LH = { snug: 1.4, normal: 1.6, airy: 1.85 }, MARG = { narrow: .15, normal: .11, wide: .07 };
   var THEMES = { paper: ['#f7f1e2', '#26221b', '#6a5f50'], light: ['#fdfcf8', '#1f1f1f', '#6b6b6b'], sepia: ['#efe1c6', '#3b2f22', '#6f5b45'], dark: ['#232323', '#d8d3c8', '#9a968e'] };
@@ -2918,7 +2975,7 @@ var qrcode = function() {
       var sp = el('div', { class: 'spread' }); R.pages.forEach(function (x) { sp.appendChild(x); }); view.appendChild(sp);
       indexText(); applyMarks();
       goTo(pageOfOffset(at), true);
-      view.onscroll = function () { clearTimeout(R.st); R.st = setTimeout(function () { R.at = topPage(); savePlace(); drawRibbons(); drawCount(); }, 120); };
+      view.onscroll = function () { var r = R; if (!r) return; clearTimeout(r.st); r.st = setTimeout(function () { if (R !== r) return; R.at = topPage(); savePlace(); drawRibbons(); drawCount(); }, 120); };
     } else {
       view.onscroll = null;
       indexText();
@@ -2989,13 +3046,10 @@ var qrcode = function() {
     for (var i = 0; i < R.nodes.length; i++) { var x = R.nodes[i]; if (off >= x.start && off <= x.start + x.node.textContent.length) return { node: x.node, off: off - x.start, page: x.page }; }
     return null;
   }
-  function savePlace(now) {
+  function savePlace() {
     if (!R || !R.text) return;
     var off = currentOffset(), m = mine(R.s, R.p); m.place = off; m.pages = R.pages.length - 1; m.page = R.at + 1; saveMine(R.s, R.p, m);
     LIB.last = { shelf: R.s.qid, piece: R.p.id, page: Math.min(R.at + 1, R.pages.length - 1), pages: R.pages.length - 1 }; saveLib();
-    clearTimeout(R.pt);
-    var send = function () { if (R && R.s.me && R.s.me.api >= 4) R.s.call('pref', { piece: R.p.id, name: 'place', value: { v: R.p.version, at: off } }).catch(function () { /* kept here anyway */ }); };
-    if (now) send(); else R.pt = setTimeout(send, 4000);
   }
   // ---------- the bookmark: a ribbon in the margin, level with the first line of the page you're on ----------
   function drawRibbons() {
@@ -3083,29 +3137,43 @@ var qrcode = function() {
       lastMark.parentNode.insertBefore(nb, lastMark.nextSibling);
     }
   }
-  // the selection: Highlight and Note stamps, above it (below it on a phone, where its own menu sits above)
-  var selRange = null;
-  function hideSel() { document.getElementById('selbar').hidden = true; selRange = null; }
-  document.addEventListener('selectionchange', function () {
-    clearTimeout(window.__rgSel);
-    window.__rgSel = setTimeout(function () {
-      if (!R || !R.text) return;
-      var sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSel(); return; }
-      var r = sel.getRangeAt(0), inPage = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
-      if (!inPage.closest || !inPage.closest('.pc') && !inPage.closest('.spread')) { hideSel(); return; }
-      if (inPage.closest('.endpage')) { hideSel(); return; }
-      selRange = r.cloneRange();
-      var rc = r.getBoundingClientRect(), bar = document.getElementById('selbar');
-      bar.hidden = false;
-      var bw = bar.offsetWidth, bh = bar.offsetHeight;
-      var x = Math.max(8, Math.min(innerWidth - bw - 8, rc.left + rc.width / 2 - bw / 2));
-      var y = isTouch ? rc.bottom + 14 : rc.top - bh - 10;
-      if (y < 8) y = rc.bottom + 10;
-      if (y + bh > innerHeight - 60) y = rc.top - bh - 10;
-      bar.style.left = x + 'px'; bar.style.top = y + 'px';
-    }, 150);
-  });
+  // the selection: Highlight and Note stamps, by the words for a mouse or trackpad. A finger (or a pen) gets them in the
+  // bottom bar's place: the phone's own menu is by the words. What picked the words says which, not the kind of device.
+  var selRange = null, pointer = '', selFoot = false, pressed = null;
+  function picking() { return document.getElementById('selbar'); }
+  document.addEventListener('pointerdown', function (e) { if (!picking().contains(e.target)) pointer = e.pointerType; }, true);
+  function hideSel() { picking().hidden = true; selRange = null; }
+  document.addEventListener('selectionchange', function () { clearTimeout(window.__rgSel); window.__rgSel = setTimeout(readSel, 150); });
+  function readSel() {
+    if (!R || !R.text || pressed) return;
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSel(); return; }
+    var r = sel.getRangeAt(0), inPage = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+    if (!inPage.closest || !inPage.closest('.pc') && !inPage.closest('.spread')) { hideSel(); return; }
+    if (inPage.closest('.endpage')) { hideSel(); return; }
+    selRange = r.cloneRange();
+    selFoot = pointer ? pointer !== 'mouse' : isTouch;   // the keyboard only makes a selection longer or shorter: it stays where it was
+    picking().hidden = false;
+    placeSel();
+  }
+  function placeSel() {
+    var bar = picking(); if (bar.hidden) return;
+    if (!selRange || selRange.collapsed) { hideSel(); return; }   // the pages were laid out again: those words are gone from under it
+    bar.removeAttribute('style'); bar.className = 'selbar' + (selFoot ? ' foot' : '');
+    if (selFoot) {
+      // the bottom of what can be seen, or the top of an open note box; the same size to the finger when the page is zoomed in
+      var v = seen(), z = v.scale || 1, n = document.getElementById('notecard'), box = !n.hidden && n.classList.contains('sheet');
+      bar.classList.toggle('raised', box);
+      bar.style.width = v.width * z + 'px'; bar.style.left = v.offsetLeft + 'px';
+      if (z !== 1) bar.style.transform = 'scale(' + 1 / z + ')';
+      bar.style.top = Math.ceil(box ? n.getBoundingClientRect().top : v.offsetTop + v.height) - bar.offsetHeight / z + 'px';
+      return;
+    }
+    var rc = selRange.getBoundingClientRect(), bw = bar.offsetWidth, bh = bar.offsetHeight, y = rc.top - bh - 10;
+    if (y < 8) y = rc.bottom + 10;
+    if (y + bh > innerHeight - 60) y = Math.max(8, rc.top - bh - 10);
+    bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, rc.left + rc.width / 2 - bw / 2)) + 'px'; bar.style.top = y + 'px';
+  }
   function markFromSel(withNote) {
     if (!selRange || !R) return;
     var s = offsetOf(selRange.startContainer, selRange.startOffset), e = offsetOf(selRange.endContainer, selRange.endOffset);
@@ -3121,26 +3189,39 @@ var qrcode = function() {
     applyMarks();
     if (withNote) openNote(m.id, true);
   }
-  document.getElementById('sel-hl').addEventListener('mousedown', function (e) { e.preventDefault(); });
-  document.getElementById('sel-note').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  picking().addEventListener('mousedown', function (e) { e.preventDefault(); });
   document.getElementById('sel-hl').addEventListener('click', function () { markFromSel(false); });
   document.getElementById('sel-note').addEventListener('click', function () { markFromSel(true); });
+  // A finger on them: an iPhone lets go of the words as soon as it touches something else, so the touch is ours from its start (then no click follows)
+  function press(on) { if (pressed && pressed.stamp) pressed.stamp.classList.toggle('down', on); }
+  picking().addEventListener('touchstart', function (e) {
+    e.preventDefault(); if (e.touches.length > 1) { press(false); pressed = {}; return; }
+    var t = e.touches[0]; pressed = { stamp: e.target.closest('.rub'), words: selRange, x: t.clientX, y: t.clientY }; press(true);
+  }, { passive: false });
+  picking().addEventListener('touchend', function (e) {
+    e.preventDefault(); var p = pressed, t = e.changedTouches[0]; press(false); pressed = null;
+    if (p && p.stamp && p.words && Math.abs(t.clientX - p.x) < 24 && Math.abs(t.clientY - p.y) < 24) { selRange = p.words; markFromSel(p.stamp.id === 'sel-note'); } else readSel();
+  }, { passive: false });
+  picking().addEventListener('touchcancel', function () { press(false); pressed = null; readSel(); });
   var noteTyped = false;   // a note is kept as it is typed, so nothing that closes the box can lose it; its mark on the page is drawn when it closes
   function closeNote() {
     var n = document.getElementById('notecard'); n.hidden = true; n.textContent = ''; n.removeAttribute('style');
     if (noteTyped) { noteTyped = false; applyMarks(); }
+    placeSel();
   }
+  function seen() { return window.visualViewport || { width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0, scale: 1 }; }
+  function placeFoot() { placeSheet(); placeSel(); }
   /** On a phone the box stands on the bottom of what can be seen. The keyboard covers the page without changing the page's own size: only visualViewport tells. */
   function placeSheet() {
     var n = document.getElementById('notecard'); if (n.hidden || !n.classList.contains('sheet')) return;
-    var v = window.visualViewport || { width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0 }, foot = v.offsetTop + v.height;
+    var v = seen(), foot = v.offsetTop + v.height;
     n.classList.toggle('short', v.height < 260); n.classList.toggle('keys', foot < innerHeight - 60);
     n.style.left = v.offsetLeft + 'px'; n.style.width = v.width + 'px'; n.style.maxHeight = (v.height - 8) + 'px';
     n.style.height = n.classList.contains('editing') ? Math.round(Math.min(v.height - 8, 320, Math.max(240, v.height * .66))) + 'px' : '';
     n.style.top = Math.ceil(foot) - n.offsetHeight + 'px';
   }
-  if (window.visualViewport) { visualViewport.addEventListener('resize', placeSheet); visualViewport.addEventListener('scroll', placeSheet); }
-  window.addEventListener('resize', placeSheet);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', placeFoot); visualViewport.addEventListener('scroll', placeFoot); }
+  window.addEventListener('resize', placeFoot);
   function openNote(id, edit) {
     closeNote();
     var all = marksOf(R.s, R.p), m = all.filter(function (x) { return x.id === id; })[0]; if (!m) return;
@@ -3163,7 +3244,7 @@ var qrcode = function() {
       var y = x === pr.right + 16 ? rc.top - 10 : rc.bottom + 10;
       n.style.left = x + 'px'; n.style.top = Math.max(8, Math.min(innerHeight - 260, y)) + 'px';
     }
-    placeSheet();
+    placeFoot();
     if (ta) ta.focus();
   }
   document.addEventListener('click', function (e) {
@@ -3196,6 +3277,7 @@ var qrcode = function() {
       if (!R || e.defaultPrevented || /^(TEXTAREA|INPUT)$/.test((e.target || {}).tagName || '')) return;
       if (e.key === 'Escape') { if (!document.getElementById('notecard').hidden) closeNote(); else closeRoom(); return; }
       if (R.g && R.g.scroll) return;
+      if (e.shiftKey && /^(Arrow|Page)/.test(e.key) && !getSelection().isCollapsed) return;   // Shift with a key makes the words picked longer or shorter
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); turn(1); }
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); turn(-1); }
     });
@@ -3265,7 +3347,7 @@ var qrcode = function() {
             return prepare(f).then(function (x) { return lockBytes(s.lock, unb64(x.b64)).then(function (lb) {
               // several: "feedback page 1.jpg", "page 2"…, in the order chosen; one photo: "feedback photo"; one file keeps its name
               var name = files.length > 1 ? 'feedback page ' + (i + 1) + '.' + x.ext : isImage(f) ? 'feedback photo.' + x.ext : f.name;
-              return s.act('feedback', { piece: p.id, name: name, type: x.type, b64: b64(lb), note: i === 0 ? lt : '', marks: i === 0 && lm ? lm : undefined });
+              return lockText(s.lock, name).then(function (ln) { return s.act('feedback', { piece: p.id, name: sentName(s, 'feedback', name), original: sentName(s, '', name) !== name ? ln : undefined, type: x.type, b64: b64(lb), note: i === 0 ? lt : '', marks: i === 0 && lm ? lm : undefined }); });
             }); });
           });
         });
@@ -3301,32 +3383,78 @@ var qrcode = function() {
   var paperBox = null;
   function closePaper() { if (paperBox) { paperBox.remove(); paperBox = null; } }
   function paper(card) { closePaper(); paperBox = el('div', { class: 'paperwrap', onclick: function (e) { if (e.target === paperBox) closePaper(); } }, [card]); document.body.appendChild(paperBox); return paperBox; }
+  /** 0.90: is this exactly a file they shared on this shelf before? Its title and date, or null. Each file is locked
+   *  with a fresh random value, so only the page can tell, by opening them: those of the same kind, and of the same size
+   *  once a size is known (kept in this browser). Can't tell in time: null, and it's sent; Wordgather looks again. */
+  function sharedBefore(s, name, bytes, title, now) {
+    var equal = function (a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); };
+    var twin = now.filter(function (x) { return equal(x.bytes, bytes); })[0]; if (twin) return Promise.resolve(twin);
+    var ext = function (n) { return ((n || '').match(/\.[a-z0-9]{1,5}$/i) || [''])[0].toLowerCase(); }, sizes = storeJ('rg-size') || {}, late = false;
+    var like = function (p) { return p.title.trim().toLowerCase() === title.trim().toLowerCase() ? 0 : 1; };
+    var look = s.load().then(function () {
+      var list = s.pieces.filter(function (p) { return p.shelf === 'mine' && !p.hidden && !p.shut && (p.files || []).length && ext(p.files[0]) === ext(name) && (sizes[p.id] === undefined || sizes[p.id] === bytes.length); })
+        .sort(function (a, b) { return like(a) - like(b); });
+      var next = function () {
+        var p = list.shift(); if (!p || late) return null;
+        return s.call('file', { piece: p.id, file: p.files[0] }).then(function (r) { return unlockBytes(locksOf(s), unb64(r.b64)); }).then(function (b) {
+          sizes[p.id] = b.length; storeJ('rg-size', sizes); return equal(b, bytes) ? p : next();
+        }, function (e) { return e.offline ? null : next(); });
+      };
+      return next();
+    }).catch(function () { return null; });
+    return Promise.race([look, new Promise(function (ok) { setTimeout(function () { late = true; ok(null); }, 20000); })]);
+  }
   function openShare(s) {
-    var files = [];
+    var files = [], auto = '', gone = [];
     var title = el('input', { class: 'field', maxlength: '120', placeholder: 'Title (for one file)…', 'aria-label': 'Title' });
     var note = el('textarea', { class: 'field', maxlength: '4000', placeholder: 'A note, if you like…', 'aria-label': 'A note' });
-    var lbl = el('span', { text: 'Tap to choose files: Word, PDF, text or photos of pages' });
+    var lbl = el('span', {}), said = el('div', { class: 'inote', role: 'status', hidden: '' });
     var input = el('input', { type: 'file', class: 'sr', multiple: true, accept: 'image/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.pages' });
     var drop = el('label', { class: 'drop' }, [lbl, input]);
-    input.addEventListener('change', function () { files = Array.prototype.slice.call(input.files || []); lbl.textContent = files.length === 1 ? files[0].name : files.length + ' files: each one a book'; drop.classList.toggle('has', !!files.length); go.disabled = !files.length; title.disabled = files.length > 1; if (files.length === 1 && !title.value) title.value = files[0].name.replace(/\.[^.]+$/, ''); });
+    var hold = function (on) { input.disabled = on; title.readOnly = note.readOnly = on; };   // while it's on its way
+    var draw = function () {
+      hold(false); lbl.textContent = !files.length ? 'Tap to choose files: Word, PDF, text or photos of pages' : files.length === 1 ? files[0].name : files.length + ' files: each one a book';
+      drop.classList.toggle('has', !!files.length); go.disabled = !files.length; go.textContent = 'Share'; go.insertBefore(svg(I.share), go.firstChild); title.disabled = files.length > 1;
+    };
+    var name = function (t) { if (!title.value || title.value === auto) title.value = auto = t; };   // what they typed themselves stays
+    input.addEventListener('change', function () { files = Array.prototype.slice.call(input.files || []); said.hidden = true; if (files.length === 1) name(files[0].name.replace(/\.[^.]+$/, '')); draw(); });
     var who = s.kind === 'group' ? 'everyone in the group' : s.me ? s.me.writer : 'the writer';
     var go = el('button', { type: 'button', class: 'rub main big', disabled: true, onclick: function () {
       if (files.some(function (f) { return f.size > MAX; })) return toast('A file is too big (40 MB at most).', true);
-      go.disabled = true; var i = 0, queuedAny = false;
+      go.disabled = true; hold(true); said.hidden = document.getElementById('toast').hidden = true; var all = files.length, n = 0, sent = 0, again = [], queuedAny = false;
       var next = function () {
-        if (i >= files.length) return Promise.resolve();
-        var f = files[i++]; go.textContent = files.length > 1 ? 'Sharing ' + i + ' of ' + files.length + '…' : 'Sharing…';
-        var t = files.length === 1 && title.value.trim() ? title.value.trim() : f.name.replace(/\.[^.]+$/, '');
-        return readFile(f).then(function (b) { return Promise.all([lockBytes(s.lock, unb64(b)), lockText(s.lock, t), lockText(s.lock, i === 1 ? note.value.trim() : '')]); })
-          .then(function (l) { return s.act('share', { name: f.name, type: f.type || '', b64: b64(l[0]), title: l[1], note: l[2], to: s.kind === 'group' ? '*' : 'writer' }); })
-          .then(function (r) { if (r.queued) queuedAny = true; }).then(next);
+        if (!files.length) return Promise.resolve();
+        var f = files[0]; go.textContent = all > 1 ? 'Sharing ' + (++n) + ' of ' + all + '…' : 'Sharing…';
+        var t = all === 1 && title.value.trim() ? title.value.trim() : f.name.replace(/\.[^.]+$/, '');
+        return readFile(f).then(function (b) {
+          var bytes = unb64(b);
+          return sharedBefore(s, f.name, bytes, t, gone).then(function (p) {
+            if (p) { again.push({ name: f.name, title: p.title, date: p.date }); return; }
+            return Promise.all([lockBytes(s.lock, bytes), lockText(s.lock, t), lockText(s.lock, note.value.trim())])   // the note goes with the first one that is sent
+              .then(function (l) { return s.act('share', { name: sentName(s, 'shared', f.name), type: f.type || '', b64: b64(l[0]), title: l[1], note: l[2], to: s.kind === 'group' ? '*' : 'writer' }); })
+              .then(function (r) { if (r.queued) queuedAny = true; else { var z = storeJ('rg-size') || {}; z[r.id] = bytes.length; storeJ('rg-size', z); } sent++; note.value = ''; gone.push({ bytes: bytes, title: t, date: new Date().toISOString() }); });
+          });
+        }).then(function () { files.shift(); return next(); });
       };
-      next().then(function () { closePaper(); toast(queuedAny ? 'Kept. It’s shared when the bookshelf is back.' : 'Shared with ' + who + '.'); return s.load().then(drawLib); })
-        .catch(function (e) { go.disabled = false; go.textContent = 'Share'; toast(e.message, true); });
-    } }, [svg(I.share), 'Share']);
+      var tell = function () {
+        if (!again.length) return;
+        var lines = again.map(function (x) { return (all > 1 ? '“' + x.name + '”' : 'This') + ' is exactly the same file as “' + x.title + '”, which you shared on ' + day(x.date) + ', so it wasn’t sent again.'; });
+        if (sent) lines.unshift(sent === 1 ? 'One other file was shared.' : sent + ' other files were shared.');
+        if (!files.length && note.value.trim()) lines.push('Your note is still here. To send it, choose another file.');
+        said.textContent = ''; lines.forEach(function (x) { said.appendChild(el('p', { text: x })); }); said.hidden = false;
+        if (!files.length) { input.value = ''; name(''); }
+        draw();
+      };
+      next().then(function () {
+        if (sent) toast(queuedAny ? 'Kept. It’s shared when the bookshelf is back.' : 'Shared with ' + who + '.');
+        if (again.length) tell(); else closePaper();
+        return sent ? s.load().then(drawLib) : null;
+      }).catch(function (e) { draw(); tell(); toast(e.message, true); });   // what hasn't gone is still chosen
+    } }, []);
+    draw();
     paper(el('div', { class: 'papercard on-paper', role: 'dialog', 'aria-label': 'Share my own writing' }, [
       el('div', { class: 'head' }, [el('b', { text: 'Share my own writing' }), el('i', { text: 'with ' + who })]),
-      drop, title, note,
+      drop, said, title, note,
       el('div', { style: 'display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap' }, [el('button', { type: 'button', class: 'quiet', onclick: closePaper }, ['Cancel']), go]),
       el('div', { class: 'small', text: 'Locked on this device before it leaves. Only ' + who + ' can open it.' })
     ]));
@@ -3383,7 +3511,8 @@ var qrcode = function() {
   // ---------- start ----------
   function start() {
     sizeClass(); applySet();
-    var came = readLink();
+    var h = history.state; if (h && h.lib && !LIB.rooms.length && !LIB.groups.length) readLink(h.lib);   // a reload, and this browser kept nothing
+    var came = readLink(CAME);
     if (came.room) LIB.picked = { kind: 'room', id: came.room };
     if (came.group) LIB.picked = { kind: 'group', id: came.group };
     saveLib();
@@ -3391,16 +3520,18 @@ var qrcode = function() {
     loadAll().then(function () {
       LIB.rooms.forEach(function (r) { var s = shelfById(r.id); if (s && s.me && s.me.name && !LIB.me) LIB.me = s.me.name; });
       saveLib(); drawLib(); welcome();
+      if (!retry) flushAll();   // what was sent while away, before this page was last closed
+      fontsFor({ look: 'ms' }); fontsFor({});   // here now, so a piece opened offline has its own letters
       sized(function () { if (innerWidth >= 900 && (LIB.rooms.length + LIB.groups.length) > 1) drawer('cat', true); });
     });
     var rz = 0;
     // a page can start before it has a size (innerWidth 0), and Chromium doesn't always send "resize" when it gets one: without
     // this it stayed in its phone form on a wide screen, and the Card Catalog opened over every book (0.88)
     if (window.ResizeObserver) new ResizeObserver(sizeClass).observe(document.documentElement);
-    window.addEventListener('resize', function () { sizeClass(); clearTimeout(rz); rz = setTimeout(function () { if (R) layoutRoom(true); }, 200); });
+    window.addEventListener('resize', function () { sizeClass(); clearTimeout(rz); rz = setTimeout(function () { if (R) { layoutRoom(true); placeSel(); } }, 200); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (R && R.pages.length) { lastGeom = ''; layoutRoom(true); } });
-    window.addEventListener('pagehide', function () { if (R) savePlace(true); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden && R) savePlace(true); });
+    // another link opened in this same tab changes only what is after "#": start again with it
+    window.addEventListener('hashchange', function () { if (/^#(.*&)?(e|s|g|lib)=/.test(location.hash)) location.reload(); });
   }
   window.__rg = { state: function () { return { lib: LIB, shelves: state.shelves.length, room: R ? { at: R.at, pages: R.pages.length, two: R.g && R.g.two, scroll: R.g && R.g.scroll, text: R.text ? R.text.length : 0 } : null }; }, turn: function (d) { turn(d); }, resolve: function (a) { return resolve(a); } };
   start();
