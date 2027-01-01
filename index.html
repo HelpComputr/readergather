@@ -258,6 +258,7 @@ body:not(.wide) .scroll .endpage .pc { padding: 40px 8px 24px; }
 .notecard.editing { box-shadow: 0 0 0 1px var(--gold), var(--sh-float); }
 .notecard .q { font: italic var(--text-s) var(--serif); color: var(--muted); border-bottom: 1px solid var(--gold); padding-bottom: 6px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .notecard textarea { width: 100%; min-height: 72px; resize: vertical; background: transparent; border: 0; outline: 0; color: var(--ink); caret-color: var(--gold); font: var(--text-l)/1.5 var(--ui); padding: 0; }
+.notecard:not(.sheet) { overflow: auto; }
 .notecard .text { font: var(--text-l)/1.5 var(--ui); white-space: pre-wrap; }
 .notecard .acts { display: flex; justify-content: flex-end; gap: 4px; }
 /* 0.89: on a phone, Done sits at the top beside the words; placeSheet() keeps the box above the keyboard */
@@ -4960,9 +4961,14 @@ function files(m, now) {
   function seen() { return window.visualViewport || { width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0, scale: 1 }; }
   function placeFoot() { placeSheet(); placeSel(); }
   /** On a phone the box stands on the bottom of what can be seen. The keyboard covers the page without changing the page's own size: only visualViewport tells. */
+  var noteTop = 0;   // where the small card would sit with no keyboard
   function placeSheet() {
-    var n = document.getElementById('notecard'); if (n.hidden || !n.classList.contains('sheet')) return;
+    var n = document.getElementById('notecard'); if (n.hidden) return;
     var v = seen(), foot = v.offsetTop + v.height;
+    if (!n.classList.contains('sheet')) {   // 0.91.2: the small card (iPad, computer) stays by its words, and moves up when the keyboard would cover it
+      n.style.maxHeight = (v.height - 16) + 'px';
+      n.style.top = Math.max(v.offsetTop + 8, Math.min(noteTop, foot - 8 - n.offsetHeight)) + 'px'; return;
+    }
     n.classList.toggle('short', v.height < 260); n.classList.toggle('keys', foot < innerHeight - 60);
     n.style.left = v.offsetLeft + 'px'; n.style.width = v.width + 'px'; n.style.maxHeight = (v.height - 8) + 'px';
     n.style.height = n.classList.contains('editing') ? Math.round(Math.min(v.height - 8, 320, Math.max(240, v.height * .66))) + 'px' : '';
@@ -4990,7 +4996,7 @@ function files(m, now) {
       var pg = mk && mk.closest('.page'), pr = pg ? pg.getBoundingClientRect() : rc;
       var x = pr.right + 16; if (x + 290 > innerWidth) x = Math.max(8, Math.min(innerWidth - 290, rc.left));
       var y = x === pr.right + 16 ? rc.top - 10 : rc.bottom + 10;
-      n.style.left = x + 'px'; n.style.top = Math.max(8, Math.min(innerHeight - 260, y)) + 'px';
+      n.style.left = x + 'px'; noteTop = Math.max(8, Math.min(innerHeight - 260, y));
     }
     placeFoot();
     if (ta) ta.focus();
