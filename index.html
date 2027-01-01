@@ -29,6 +29,8 @@
   --text-xs: 11px; --text-s: 12px; --text-m: 13px; --text-l: 14px; --text-xl: 16px; --text-xxl: 18px;
 }
 body.less { --move: 0s; }
+/* 0.91.1: from the home screen icon on an iPhone, the bar takes only the room the home line itself needs (iOS asks for 34 px) */
+html.icon { --safe-b: min(env(safe-area-inset-bottom, 0px), 14px); }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); height: 100%; }
 body { font: var(--text-l)/1.5 var(--ui); -webkit-text-size-adjust: 100%; overflow: hidden; }
@@ -94,6 +96,11 @@ body.opt-open.wide #lib { right: var(--drawer-w); }
 .book .when { font: var(--text-xs) var(--serif); color: var(--muted); }
 .addplace { width: 104px; height: 150px; border: 1.2px dashed var(--dash); border-radius: var(--r-paper); background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: var(--text-xs) var(--serif); padding: 8px; }
 .addplace:hover { color: var(--gold); }
+
+/* 0.91.1: the Light theme's page is light: its words in the paper's inks. Covers and paper cards on it keep their own. */
+html.light #lib, html.light #back { --gold: var(--gold-darker); --gold-hi: var(--card-paper-ink); --ink: var(--card-paper-ink); --ink-soft: var(--card-paper-muted); --muted: var(--card-paper-muted); --dash: var(--dash-paper); color: var(--ink); }
+html.light #back { color: var(--gold); }
+html.light #lib .cover, html.light #lib .papercard { --gold: #c9a86a; --gold-hi: #e8c88a; --ink: #ddd; --ink-soft: #bdb8ae; --muted: #9a968e; --dash: rgba(154,150,142,.55); }
 
 /* ---------- drawers ---------- */
 .drawer { position: fixed; top: 0; bottom: calc(var(--bar-h) + var(--safe-b)); width: var(--drawer-w); background: var(--drawer); z-index: 20; overflow-y: auto; padding: calc(26px + var(--safe-t)) 22px 24px; display: flex; flex-direction: column; gap: 16px; transition: transform var(--move) var(--ease); }
@@ -188,7 +195,15 @@ body:not(.wide) .bar .corner .word { display: none; }
 /* ---------- the reading room ---------- */
 #room { position: fixed; top: 0; left: 0; right: 0; bottom: calc(var(--bar-h) + var(--safe-b)); z-index: 35; background: var(--bg); display: flex; flex-direction: column; }
 #room[hidden] { display: none; }
-.rtab { align-self: flex-start; margin: calc(8px + var(--safe-t)) 0 0 max(12px, calc(50% - var(--spread) / 2)); height: 34px; padding: 0 16px; display: flex; align-items: center; gap: 10px; background: var(--card); border: 0; border-radius: var(--r-s) var(--r-s) 0 0; color: var(--gold); font: var(--text-l) var(--serif); max-width: calc(100% - 24px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 0.91.1: the drawers open over the piece being read (beside it, on a wide screen), as they do on the shelf */
+body.reading .drawer { z-index: 36; }
+body.cat-open.wide #room { left: var(--drawer-w); }
+body.opt-open.wide #room { right: var(--drawer-w); }
+#back { position: absolute; top: calc(4px + var(--safe-t)); left: 12px; z-index: 4; padding: 0 12px 0 8px; gap: 4px; }
+#back::after { content: ''; position: absolute; inset: -5px; }   /* 44 px to the finger */
+.rtab { align-self: flex-start; margin: calc(8px + var(--safe-t)) 0 0 max(168px, calc(50% - var(--spread) / 2)); height: 34px; padding: 0 16px; display: flex; align-items: center; gap: 10px; background: var(--card); border: 0; border-radius: var(--r-s) var(--r-s) 0 0; color: var(--gold); font: var(--text-l) var(--serif); max-width: calc(100% - 180px); overflow: hidden; white-space: nowrap; }
+.rtab span, .rtab small { overflow: hidden; text-overflow: ellipsis; }
+body:not(.wide) .rtab small { display: none; }   /* a phone: the room is for the title; the card says the rest */
 .rtab small { font: var(--text-s) var(--ui); color: var(--muted); }
 #view { flex: 1; position: relative; overflow: hidden; }
 #view.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -325,6 +340,7 @@ body:not(.wide) .scroll .endpage .pc { padding: 40px 8px 24px; }
 </nav>
 
 <section id="room" hidden aria-label="Reading room">
+  <button class="rub" id="back" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>Back to library</button>
   <button class="rtab" id="rtab" type="button"></button>
   <div id="view"></div>
 </section>
@@ -3164,6 +3180,7 @@ function files(m, now) {
   var isTouch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  if (isIOS && standalone) document.documentElement.classList.add('icon');
 
   // ---------- locking: each room's key is only in the link; what is read and sent is opened and locked here ----------
   var MAGIC = [87, 71, 69, 49], keys = {};
@@ -3637,6 +3654,7 @@ function files(m, now) {
   function applySet() {
     document.body.classList.toggle('less', !!SET.less);
     var light = SET.theme === 'light';
+    document.documentElement.classList.toggle('light', light);
     document.documentElement.style.setProperty('--bg', light ? '#e3ddd0' : '#191919');
   }
   function shelvesOf(sel) {
@@ -4039,12 +4057,13 @@ function files(m, now) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { prompt('Copy this link:', text); });
     else prompt('Copy this link:', text);
   }
-  function pick(sel) { LIB.picked = sel; homeSteps = false; told = ''; saveLib(); drawLib(); if (!document.body.classList.contains('wide')) drawer('cat', false); }
+  function pick(sel) { LIB.picked = sel; homeSteps = false; told = ''; saveLib(); if (state.room) closeRoom(); else drawLib(); if (!document.body.classList.contains('wide')) drawer('cat', false); }
 
   // ---------- drawers ----------
   function drawer(which, open) {
     var cls = which === 'cat' ? 'cat-open' : 'opt-open';
     if (open === undefined) open = !document.body.classList.contains(cls);
+    if (open && R) { hideSel(); closeNote(); }   // a note is kept as it is typed
     if (open && !document.body.classList.contains('wide')) document.body.classList.remove(which === 'cat' ? 'opt-open' : 'cat-open');
     document.body.classList.toggle(cls, open);
     document.getElementById(which === 'cat' ? 'catbtn' : 'optbtn').setAttribute('aria-expanded', String(open));
@@ -4053,9 +4072,14 @@ function files(m, now) {
     if (which === 'cat' ? !open : open && !document.body.classList.contains('cat-open')) setHomeSteps(false);
     if (state.room) setTimeout(function () { layoutRoom(true); }, MOVE + 20);
   }
+  function shutDrawers() {
+    var b = document.body.classList, any = b.contains('cat-open') || b.contains('opt-open');
+    if (any) { drawer('cat', false); drawer('opt', false); }
+    return any;
+  }
   document.getElementById('catbtn').addEventListener('click', function () { drawer('cat'); });
   document.getElementById('optbtn').addEventListener('click', function () { drawer('opt'); });
-  document.getElementById('barlabel').addEventListener('click', function () { if (state.room) closeRoom(); });
+  document.getElementById('back').addEventListener('click', closeRoom);
   /** Once the page has a size (it can start, and even finish loading, before it has one). */
   function sized(then) { if (innerWidth) then(); else requestAnimationFrame(function () { sized(then); }); }
   function sizeClass() { document.body.classList.toggle('wide', innerWidth >= 900); }
@@ -4544,9 +4568,11 @@ function files(m, now) {
     closeCard(); setHomeSteps(false); told = ''; lookAgain(keepers[s.qid]);
     c = c || choicesOf(s, p);
     var room = document.getElementById('room'), view = document.getElementById('view');
-    R = { s: s, p: p, c: c, blocks: null, at: 0, pages: [] };
+    var cat = document.body.classList.contains('cat-open');
+    shutDrawers();   // a piece opens with the whole page; on a wide screen the catalogue is back on leaving
+    R = { s: s, p: p, c: c, blocks: null, at: 0, pages: [], cat: cat };
     state.room = R;
-    room.hidden = false;
+    room.hidden = false; document.body.classList.add('reading');
     document.getElementById('lib').setAttribute('aria-hidden', 'true');
     drawTab();
     document.getElementById('barlabel').textContent = '';
@@ -4570,15 +4596,16 @@ function files(m, now) {
     if (!R) return;
     savePlace(); if (keepers[R.s.qid] && keepers[R.s.qid].dirty) changed(R.s, true);
     hideSel(); closeNote();
-    document.getElementById('room').hidden = true;
+    document.getElementById('room').hidden = true; document.body.classList.remove('reading');
     document.getElementById('lib').removeAttribute('aria-hidden');
-    R = null; state.room = null;
+    var cat = R.cat; R = null; state.room = null;
+    if (!document.body.classList.contains('wide')) shutDrawers(); else if (cat) drawer('cat', true);
     drawLib();
   }
   function drawTab() {
     var t = document.getElementById('rtab'), c = R.c;
     t.textContent = '';
-    t.appendChild(document.createTextNode(R.p.title));
+    t.appendChild(el('span', { text: R.p.title }));
     var bits = [c.read === 'here' ? 'Here' : c.read === 'none' ? (R.p.back && !downloadsOf(R.p).all.length ? 'Your notes' : 'Downloaded') : c.read === 'word' ? 'Word' : 'PDF', c.look === 'ms' ? 'Manuscript' : 'Book'];
     if (c.read === 'here') bits.push(c.pages === 'scroll' ? 'Scroll' : 'Turn');
     t.appendChild(el('small', { text: bits.join(' · ') }));
@@ -4672,7 +4699,7 @@ function files(m, now) {
     if (!R || !R.blocks) return;
     var view = document.getElementById('view'), g = geometry();
     var key = JSON.stringify(g) + SET.theme + SET.font + R.c.look;
-    var at = keepPlace && R.pages.length ? currentOffset() : R.startAt || 0;
+    var at = keepPlace && R.pages.length ? (R.keep && R.keep.page === R.at ? R.keep.at : currentOffset()) : R.startAt || 0;   // no page turned since the last layout: the same spot, or each new layout slips back a little
     if (key === lastGeom && R.pages.length && keepPlace) return;
     lastGeom = key;
     R.g = g; R.pages = R.blocks.length ? paginate(g) : paginate(g);
@@ -4691,6 +4718,7 @@ function files(m, now) {
       indexText();
       showSpread(pageOfOffset(at));
     }
+    R.keep = { page: R.at, at: at };
   }
   function first(i) { return R.g.two ? i - (i % 2) : i; }
   function showSpread(i) {
@@ -4990,12 +5018,12 @@ function files(m, now) {
       if (!R || R.g.scroll || e.defaultPrevented) return;
       if (e.target.closest('button, a, textarea, input, mark, .endcard')) return;
       var sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
-      var x = e.clientX / innerWidth;
+      var vr = view.getBoundingClientRect(), x = (e.clientX - vr.left) / vr.width;
       if (x < .22) turn(-1); else if (x > .78) turn(1);
     });
     document.addEventListener('keydown', function (e) {
       if (!R || e.defaultPrevented || /^(TEXTAREA|INPUT)$/.test((e.target || {}).tagName || '')) return;
-      if (e.key === 'Escape') { if (!document.getElementById('notecard').hidden) closeNote(); else closeRoom(); return; }
+      if (e.key === 'Escape') { if (!document.getElementById('notecard').hidden) closeNote(); else if (shutDrawers()) { /* they go first */ } else closeRoom(); return; }
       if (R.g && R.g.scroll) return;
       if (e.shiftKey && /^(Arrow|Page)/.test(e.key) && !getSelection().isCollapsed) return;   // Shift with a key makes the words picked longer or shorter
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); turn(1); }
